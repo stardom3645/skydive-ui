@@ -1,0 +1,1567 @@
+{
+  "date": "2026-11-11",
+  "baselineCommit": "1ff6e9a",
+  "branch": "codex/infrastructure-relationship-explorer",
+  "default": "cards",
+  "environment": {
+    "CPU": "Apple M4",
+    "OS": "macOS 26.5.2 arm64",
+    "node": "25.9.0",
+    "npm": "11.12.1",
+    "browser": "Ego Lite / Chromium 156",
+    "viewport": [
+      1600,
+      900
+    ],
+    "fixtureHeight": 720,
+    "conditions": "Production fixture, warm-up, network excluded, own live-app pages closed and dev compilers stopped. Primary two mounts per count/version; bounded interleaved confirmation for ambiguous 30 VM load and 100 VM transforms. Transform durations are synchronous wall-time, not OS CPU utilization or paint time.",
+    "frameLimitation": "Idle controls also have about 1000ms RAF gaps; six-frame zoom/pan samples do not establish reliable FPS. Prior phase 2.5 plain-SVG control showed the same limitation.",
+    "actualRawAPIOneShotMs": {
+      "G.V()": 623.6,
+      "G.E()": 60.1
+    }
+  },
+  "performance": [
+    {
+      "VMs": 30,
+      "samplesPerVersion": 2,
+      "before": {
+        "loadMs": 1152.05,
+        "zoomCpuMs": 188.5,
+        "panCpuMs": 21.3,
+        "loadRangeMs": [
+          969.5,
+          1334.6
+        ]
+      },
+      "after": {
+        "loadMs": 1288.4,
+        "zoomCpuMs": 117.1,
+        "panCpuMs": 18.6,
+        "loadRangeMs": [
+          1121.3,
+          1455.5
+        ]
+      },
+      "loadChangePercent": 11.84
+    },
+    {
+      "VMs": 60,
+      "samplesPerVersion": 2,
+      "before": {
+        "loadMs": 2039.05,
+        "zoomCpuMs": 247.05,
+        "panCpuMs": 25.95,
+        "loadRangeMs": [
+          1902.2,
+          2175.9
+        ]
+      },
+      "after": {
+        "loadMs": 2016.2,
+        "zoomCpuMs": 222.35,
+        "panCpuMs": 25.5,
+        "loadRangeMs": [
+          1930,
+          2102.4
+        ]
+      },
+      "loadChangePercent": -1.12
+    },
+    {
+      "VMs": 100,
+      "samplesPerVersion": 2,
+      "before": {
+        "loadMs": 3561.15,
+        "zoomCpuMs": 192.4,
+        "panCpuMs": 35.4,
+        "loadRangeMs": [
+          3156,
+          3966.3
+        ]
+      },
+      "after": {
+        "loadMs": 3307.45,
+        "zoomCpuMs": 218.95,
+        "panCpuMs": 34.6,
+        "loadRangeMs": [
+          3307,
+          3307.9
+        ]
+      },
+      "loadChangePercent": -7.12
+    }
+  ],
+  "confirmation": [
+    {
+      "VMs": 30,
+      "samplesPerVersion": 2,
+      "before": {
+        "loadMs": 898.1
+      },
+      "after": {
+        "loadMs": 887.3
+      }
+    },
+    {
+      "VMs": 100,
+      "samplesPerVersion": 2,
+      "before": {
+        "loadMs": 3094.85,
+        "zoom100TransformsMs": 208.2,
+        "pan100TransformsMs": 36.0
+      },
+      "transformTrialsPerVersion": 10,
+      "after": {
+        "loadMs": 3247.45,
+        "zoom100TransformsMs": 206.45,
+        "pan100TransformsMs": 35.85
+      }
+    }
+  ],
+  "frames": [
+    {
+      "variant": "before",
+      "controlFrames": [
+        33.399999999999636,
+        33.29999999999927,
+        1000
+      ],
+      "zoomFrames": [
+        1016.7000000000007,
+        16.700000000000728,
+        1000,
+        50,
+        33.29999999999927,
+        49.900000000001455
+      ],
+      "panFrames": [
+        1000.5,
+        33.29999999999927,
+        50,
+        33.29999999999927,
+        33.29999999999927,
+        33.30000000000291
+      ]
+    },
+    {
+      "variant": "after",
+      "controlFrames": [
+        50,
+        16.700000000000728,
+        1016.5999999999985
+      ],
+      "zoomFrames": [
+        1000,
+        50,
+        50,
+        16.700000000000728,
+        66.69999999999709,
+        33.30000000000291
+      ],
+      "panFrames": [
+        66.70000000000073,
+        1000,
+        32.5,
+        50.79999999999927,
+        33.39999999999782,
+        33.10000000000218
+      ]
+    }
+  ],
+  "fixtureChecks": {
+    "30": {
+      "sameDataAndDimensions": true,
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "60": {
+      "sameDataAndDimensions": true,
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "100": {
+      "sameDataAndDimensions": true,
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    }
+  },
+  "visual": {
+    "sameCoordinates": true,
+    "allLayoutNodes": 854,
+    "sameCamera": true,
+    "beforeAudit": {
+      "hierarchyPaths": 847,
+      "hierarchyDetached": 0,
+      "rendered": 740,
+      "compact": 740,
+      "groups": 25,
+      "types": {
+        "switch": 1,
+        "host": 3,
+        "device": 66,
+        "bridge": 98,
+        "vlan": 85,
+        "openvswitch": 1,
+        "ovsbridge": 1,
+        "internal": 1,
+        "libvirt": 183,
+        "tuntap": 277,
+        "ovsport": 10,
+        "dummy": 2,
+        "switchport": 12
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "afterAudit": {
+      "hierarchyPaths": 847,
+      "hierarchyDetached": 0,
+      "rendered": 740,
+      "compact": 740,
+      "groups": 25,
+      "types": {
+        "switch": 1,
+        "host": 3,
+        "device": 66,
+        "bridge": 98,
+        "vlan": 85,
+        "openvswitch": 1,
+        "ovsbridge": 1,
+        "internal": 1,
+        "libvirt": 183,
+        "tuntap": 277,
+        "ovsport": 10,
+        "dummy": 2,
+        "switchport": 12
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "routeSafety": {
+      "routes": 790,
+      "edges": 790,
+      "obstructed": 0,
+      "totalHits": 0,
+      "errors": []
+    }
+  },
+  "relations": {
+    "nodes": 713,
+    "counts": {
+      "virtual": 770,
+      "membership": 831,
+      "placement": 177,
+      "physical": 9
+    },
+    "unknown": {},
+    "pairs": {
+      "bridge → vlan / layer2": 82,
+      "tuntap → libvirt / vlayer2": 269,
+      "libvirt → tuntap / vownership": 269,
+      "host → bridge / ownership": 95,
+      "host → libvirt / ownership": 177,
+      "host → tuntap / ownership": 269,
+      "bridge → tuntap / layer2": 261,
+      "host → device / ownership": 63,
+      "host → vlan / ownership": 82,
+      "device → vlan / layer2": 82,
+      "switchport → device / layer2": 9,
+      "ovsbridge → ovsport / layer2": 9,
+      "libvirt → device / vownership": 21,
+      "bridge → device / layer2": 29,
+      "ovsport → tuntap / layer2": 8,
+      "switch → switchport / ownership": 9,
+      "device → libvirt / vlayer2": 22,
+      "bridge → dummy / layer2": 2,
+      "ovsport → internal / layer2": 1,
+      "switch → switchport / layer2": 9,
+      "device → device / layer2": 5,
+      "ovsbridge → ovsport / ownership": 9,
+      "host → ovsbridge / ownership": 1,
+      "host → openvswitch / ownership": 1,
+      "host → dummy / ownership": 2,
+      "host → internal / ownership": 1
+    },
+    "dummy": [
+      {
+        "relation": "layer2",
+        "bridgeIndex": 787,
+        "master": 787,
+        "type": "virtual",
+        "kind": "network"
+      },
+      {
+        "relation": "layer2",
+        "bridgeIndex": 923,
+        "master": 923,
+        "type": "virtual",
+        "kind": "network"
+      },
+      {
+        "relation": "ownership",
+        "master": 923,
+        "type": "membership",
+        "kind": "owner"
+      },
+      {
+        "relation": "ownership",
+        "master": 787,
+        "type": "membership",
+        "kind": "owner"
+      }
+    ]
+  },
+  "explorer": {
+    "one": {
+      "hierarchyPaths": 0,
+      "hierarchyDetached": 0,
+      "rendered": 3,
+      "compact": 3,
+      "groups": 0,
+      "types": {
+        "host": 1,
+        "tuntap": 1,
+        "libvirt": 1
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "hoverPreview": true,
+    "edgeSelection": true,
+    "two": {
+      "hierarchyPaths": 0,
+      "hierarchyDetached": 0,
+      "rendered": 200,
+      "compact": 200,
+      "groups": 0,
+      "types": {
+        "host": 1,
+        "tuntap": 67,
+        "device": 28,
+        "bridge": 26,
+        "vlan": 20,
+        "libvirt": 57,
+        "dummy": 1
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "dense": {
+      "omitted": 1,
+      "groups": 0
+    },
+    "more": {
+      "nodes": 201,
+      "omitted": 0
+    },
+    "filtered": {
+      "hierarchyPaths": 0,
+      "hierarchyDetached": 0,
+      "rendered": 3,
+      "compact": 3,
+      "groups": 0,
+      "types": {
+        "tuntap": 1,
+        "bridge": 1,
+        "libvirt": 1
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "restored": {
+      "positions": true,
+      "expanded": true,
+      "zoom": true,
+      "selected": true
+    },
+    "resumed": {
+      "hops": 2,
+      "filters": [
+        "physical",
+        "virtual"
+      ],
+      "nodes": 3
+    }
+  },
+  "interactions": {
+    "initial": {
+      "hierarchyPaths": 0,
+      "hierarchyDetached": 0,
+      "rendered": 4,
+      "compact": 4,
+      "groups": 0,
+      "types": {
+        "switch": 1,
+        "host": 3
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "partial": {
+      "hierarchyPaths": 37,
+      "hierarchyDetached": 0,
+      "rendered": 13,
+      "compact": 13,
+      "groups": 5,
+      "types": {
+        "switch": 1,
+        "host": 3,
+        "device": 1,
+        "bridge": 3,
+        "vlan": 1,
+        "libvirt": 3,
+        "dummy": 1
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "hostHover": true,
+    "groupSearch": true,
+    "routerDetail": true,
+    "globalVMSearch": true,
+    "connectionCounts": [
+      2,
+      17,
+      2
+    ],
+    "focusCoordinatesStable": true
+  },
+  "fullRegression": {
+    "full": {
+      "hierarchyPaths": 847,
+      "hierarchyDetached": 0,
+      "rendered": 740,
+      "compact": 740,
+      "groups": 25,
+      "types": {
+        "switch": 1,
+        "host": 3,
+        "device": 66,
+        "bridge": 98,
+        "vlan": 85,
+        "libvirt": 183,
+        "tuntap": 277,
+        "ovsport": 10,
+        "dummy": 2,
+        "switchport": 12,
+        "openvswitch": 1,
+        "ovsbridge": 1,
+        "internal": 1
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "zoom": true,
+    "drag": true,
+    "cards": {
+      "hierarchyPaths": 847,
+      "hierarchyDetached": 0,
+      "rendered": 740,
+      "compact": 0,
+      "groups": 0,
+      "types": {
+        "switch": 1,
+        "host": 3,
+        "device": 66,
+        "bridge": 98,
+        "vlan": 85,
+        "libvirt": 183,
+        "tuntap": 277,
+        "ovsport": 10,
+        "dummy": 2,
+        "switchport": 12,
+        "openvswitch": 1,
+        "ovsbridge": 1,
+        "internal": 1
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "cardDetailPreserved": true,
+    "objects": {
+      "hierarchyPaths": 847,
+      "hierarchyDetached": 0,
+      "rendered": 740,
+      "compact": 740,
+      "groups": 25,
+      "types": {
+        "switch": 1,
+        "host": 3,
+        "device": 66,
+        "bridge": 98,
+        "vlan": 85,
+        "libvirt": 183,
+        "tuntap": 277,
+        "ovsport": 10,
+        "dummy": 2,
+        "switchport": 12,
+        "openvswitch": 1,
+        "ovsbridge": 1,
+        "internal": 1
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    }
+  },
+  "navigation": {
+    "reanchor": true,
+    "emptyFilter": true,
+    "problemNavigation": true,
+    "kubernetesCompactNodes": 0,
+    "yamlLoaded": true,
+    "logsEmptyState": true,
+    "infrastructureReturn": true,
+    "hostResourceTab": true,
+    "hostDiagnosticTab": true
+  },
+  "tests": {
+    "beforePassing": 1187,
+    "afterPassing": 1199,
+    "beforeFailures": [
+      [
+        "Infrastructure summary panel density",
+        "uses an infrastructure-only compact variant for the four KPI cards"
+      ],
+      [
+        "Infrastructure summary panel density",
+        "uses a three-column overview grid while preserving the per-host two-column grid"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps the cluster and node panels on canonical shared components"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps node information hierarchy and workload exploration compact"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "uses the shared operational hierarchy for cluster warning and error states"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "uses shared object status and canonical direct-child summaries on topology cards"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps stopped Mold clusters visible but suppresses their Kubernetes descendants"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps node accuracy rules on shared presentation contracts"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps the namespace panel on the cluster and node shared detail grammar"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps StatefulSet detail on shared long-value, resource and relationship grammar"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps all shared Kubernetes detail typography on the 11px semantic floor"
+      ],
+      [
+        "Every Netdive verdict exposes its criteria",
+        "audits every production operational summary, including the independent Cluster implementation"
+      ],
+      [
+        "Operational panel shared visual contract",
+        "builds event history with the same shared panel grammar as Kubernetes collection"
+      ],
+      [
+        "Operational panel shared visual contract",
+        "keeps the event table within the viewport beside the labeled navigation rail"
+      ]
+    ],
+    "afterFailures": [
+      [
+        "Infrastructure summary panel density",
+        "uses an infrastructure-only compact variant for the four KPI cards"
+      ],
+      [
+        "Infrastructure summary panel density",
+        "uses a three-column overview grid while preserving the per-host two-column grid"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps the cluster and node panels on canonical shared components"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps node information hierarchy and workload exploration compact"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "uses the shared operational hierarchy for cluster warning and error states"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "uses shared object status and canonical direct-child summaries on topology cards"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps stopped Mold clusters visible but suppresses their Kubernetes descendants"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps node accuracy rules on shared presentation contracts"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps the namespace panel on the cluster and node shared detail grammar"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps StatefulSet detail on shared long-value, resource and relationship grammar"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps all shared Kubernetes detail typography on the 11px semantic floor"
+      ],
+      [
+        "Every Netdive verdict exposes its criteria",
+        "audits every production operational summary, including the independent Cluster implementation"
+      ],
+      [
+        "Operational panel shared visual contract",
+        "builds event history with the same shared panel grammar as Kubernetes collection"
+      ],
+      [
+        "Operational panel shared visual contract",
+        "keeps the event table within the viewport beside the labeled navigation rail"
+      ]
+    ],
+    "newFailures": [],
+    "typescript": "pass",
+    "productionBuild": "pass",
+    "existingBuildSizeWarnings": 2
+  },
+  "dependencies": {
+    "d3-flextree": "2.1.2",
+    "d3-color": "3.1.1",
+    "D3AuditFindings": 0,
+    "auditTotals": {
+      "info": 0,
+      "low": 4,
+      "moderate": 16,
+      "high": 35,
+      "critical": 5,
+      "total": 60
+    },
+    "packageFilesChanged": false
+  },
+  "preservedDirtyDistFiles": [
+    "dist/dist/bundle.js",
+    "dist/dist/bundle.js.LICENSE.txt",
+    "dist/dist/bundle.js.map"
+  ],
+  "primarySamples": [
+    {
+      "count": 30,
+      "round": 0,
+      "variant": "before",
+      "methods": {
+        "normalizeTree": {
+          "ms": 4.5,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 103.69999980926514,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 24.299999952316284,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 40.299999952316284,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 1162.2000000476837,
+          "ms": 19.200000047683716
+        },
+        {
+          "kind": "compact",
+          "start": 1181.1000001430511,
+          "ms": 201.09999990463257
+        },
+        {
+          "kind": "traffic",
+          "start": 1381.9000000953674,
+          "ms": 428.40000009536743
+        }
+      ],
+      "done": true,
+      "loadMs": 1334.5999999046326,
+      "audit": {
+        "rendered": 104,
+        "compact": 104,
+        "domElements": 2815,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "58e4ecc7",
+        "dimensions": "36be5fe9"
+      },
+      "zoomCpuMs": 199.79999995231628,
+      "panCpuMs": 22.5
+    },
+    {
+      "count": 60,
+      "round": 0,
+      "variant": "before",
+      "methods": {
+        "normalizeTree": {
+          "ms": 8.399999380111694,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 137.7000002861023,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 52.40000009536743,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 68.70000004768372,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 2754.100000143051,
+          "ms": 20.59999990463257
+        },
+        {
+          "kind": "compact",
+          "start": 2774.2000000476837,
+          "ms": 418.10000014305115
+        },
+        {
+          "kind": "traffic",
+          "start": 3192,
+          "ms": 847.2000000476837
+        }
+      ],
+      "done": true,
+      "loadMs": 2175.9000000953674,
+      "audit": {
+        "rendered": 164,
+        "compact": 164,
+        "domElements": 4285,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "c4cb445e",
+        "dimensions": "c3ce9975"
+      },
+      "zoomCpuMs": 277.7000000476837,
+      "panCpuMs": 26.699999809265137
+    },
+    {
+      "count": 100,
+      "round": 0,
+      "variant": "before",
+      "methods": {
+        "normalizeTree": {
+          "ms": 11.099999904632568,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 137.29999995231628,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 37.90000009536743,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 53.700000047683716,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 5284.900000095367,
+          "ms": 21.40000009536743
+        },
+        {
+          "kind": "compact",
+          "start": 5305.700000047684,
+          "ms": 891.6000001430511
+        },
+        {
+          "kind": "traffic",
+          "start": 6196.600000143051,
+          "ms": 1892.0999999046326
+        }
+      ],
+      "done": true,
+      "loadMs": 3966.2999999523163,
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "zoomCpuMs": 185.79999995231628,
+      "panCpuMs": 33.5
+    },
+    {
+      "count": 30,
+      "round": 1,
+      "variant": "before",
+      "methods": {
+        "normalizeTree": {
+          "ms": 4.700000047683716,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 85.90000009536743,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 15.299999952316284,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 24.799999952316284,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 9514.400000095367,
+          "ms": 19.5
+        },
+        {
+          "kind": "compact",
+          "start": 9533.600000143051,
+          "ms": 134.09999990463257
+        },
+        {
+          "kind": "traffic",
+          "start": 9667.5,
+          "ms": 254.20000004768372
+        }
+      ],
+      "done": true,
+      "loadMs": 969.5,
+      "audit": {
+        "rendered": 104,
+        "compact": 104,
+        "domElements": 2815,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "58e4ecc7",
+        "dimensions": "36be5fe9"
+      },
+      "zoomCpuMs": 177.20000004768372,
+      "panCpuMs": 20.100000143051147
+    },
+    {
+      "count": 60,
+      "round": 1,
+      "variant": "before",
+      "methods": {
+        "normalizeTree": {
+          "ms": 5.300000190734863,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 94.40000009536743,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 29.09999990463257,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 37.90000009536743,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 10709.100000143051,
+          "ms": 16
+        },
+        {
+          "kind": "compact",
+          "start": 10724.800000190735,
+          "ms": 311.89999985694885
+        },
+        {
+          "kind": "traffic",
+          "start": 11036.100000143051,
+          "ms": 617.8999998569489
+        }
+      ],
+      "done": true,
+      "loadMs": 1902.2000000476837,
+      "audit": {
+        "rendered": 164,
+        "compact": 164,
+        "domElements": 4285,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "c4cb445e",
+        "dimensions": "c3ce9975"
+      },
+      "zoomCpuMs": 216.39999985694885,
+      "panCpuMs": 25.200000047683716
+    },
+    {
+      "count": 100,
+      "round": 1,
+      "variant": "before",
+      "methods": {
+        "normalizeTree": {
+          "ms": 12.499999761581421,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 124.70000004768372,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 28.699999809265137,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 42.799999952316284,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 12894.900000095367,
+          "ms": 25.40000009536743
+        },
+        {
+          "kind": "compact",
+          "start": 12919.400000095367,
+          "ms": 692.7000000476837
+        },
+        {
+          "kind": "traffic",
+          "start": 13611.5,
+          "ms": 1178.8000001907349
+        }
+      ],
+      "done": true,
+      "loadMs": 3156,
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "zoomCpuMs": 199,
+      "panCpuMs": 37.299999952316284,
+      "controlFrames": [
+        33.399999999999636,
+        33.29999999999927,
+        1000
+      ],
+      "zoomFrames": [
+        1016.7000000000007,
+        16.700000000000728,
+        1000,
+        50,
+        33.29999999999927,
+        49.900000000001455
+      ],
+      "panFrames": [
+        1000.5,
+        33.29999999999927,
+        50,
+        33.29999999999927,
+        33.29999999999927,
+        33.30000000000291
+      ]
+    },
+    {
+      "count": 30,
+      "round": 0,
+      "variant": "after",
+      "methods": {
+        "normalizeTree": {
+          "ms": 4.000000476837158,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 88.50000023841858,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 22.700000047683716,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 30.700000047683716,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 950.6000001430511,
+          "ms": 19.200000047683716
+        },
+        {
+          "kind": "compact",
+          "start": 969.4000000953674,
+          "ms": 148
+        },
+        {
+          "kind": "traffic",
+          "start": 1116.8000001907349,
+          "ms": 327.7999999523163
+        }
+      ],
+      "done": true,
+      "loadMs": 1121.2999999523163,
+      "audit": {
+        "rendered": 104,
+        "compact": 104,
+        "domElements": 2815,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "58e4ecc7",
+        "dimensions": "36be5fe9"
+      },
+      "zoomCpuMs": 121.40000009536743,
+      "panCpuMs": 18.899999856948853
+    },
+    {
+      "count": 60,
+      "round": 0,
+      "variant": "after",
+      "methods": {
+        "normalizeTree": {
+          "ms": 15.700000286102295,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 91,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 19.299999952316284,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 29.09999990463257,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 2250.2000000476837,
+          "ms": 17.100000143051147
+        },
+        {
+          "kind": "compact",
+          "start": 2266.800000190735,
+          "ms": 408.2999999523163
+        },
+        {
+          "kind": "traffic",
+          "start": 2674.9000000953674,
+          "ms": 732.0999999046326
+        }
+      ],
+      "done": true,
+      "loadMs": 2102.4000000953674,
+      "audit": {
+        "rendered": 164,
+        "compact": 164,
+        "domElements": 4285,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "c4cb445e",
+        "dimensions": "c3ce9975"
+      },
+      "zoomCpuMs": 240.5,
+      "panCpuMs": 25.5
+    },
+    {
+      "count": 100,
+      "round": 0,
+      "variant": "after",
+      "methods": {
+        "normalizeTree": {
+          "ms": 9.299999952316284,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 112,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 26.09999990463257,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 39.5,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 4669.300000190735,
+          "ms": 19.09999990463257
+        },
+        {
+          "kind": "compact",
+          "start": 4687.900000095367,
+          "ms": 687.7000000476837
+        },
+        {
+          "kind": "traffic",
+          "start": 5375.200000047684,
+          "ms": 1388.9000000953674
+        }
+      ],
+      "done": true,
+      "loadMs": 3307,
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "zoomCpuMs": 228.5,
+      "panCpuMs": 35.19999980926514
+    },
+    {
+      "count": 30,
+      "round": 1,
+      "variant": "after",
+      "methods": {
+        "normalizeTree": {
+          "ms": 4.5,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 42,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 5.099999904632568,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 9,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 8332.5,
+          "ms": 16
+        },
+        {
+          "kind": "compact",
+          "start": 8348.200000047684,
+          "ms": 126.60000014305115
+        },
+        {
+          "kind": "traffic",
+          "start": 8474.600000143051,
+          "ms": 197.09999990463257
+        }
+      ],
+      "done": true,
+      "loadMs": 1455.5,
+      "audit": {
+        "rendered": 104,
+        "compact": 104,
+        "domElements": 2815,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "58e4ecc7",
+        "dimensions": "36be5fe9"
+      },
+      "zoomCpuMs": 112.79999995231628,
+      "panCpuMs": 18.299999952316284
+    },
+    {
+      "count": 60,
+      "round": 1,
+      "variant": "after",
+      "methods": {
+        "normalizeTree": {
+          "ms": 5.000000238418579,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 61.39999985694885,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 11.5,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 16.799999952316284,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 9954.800000190735,
+          "ms": 16
+        },
+        {
+          "kind": "compact",
+          "start": 9970.5,
+          "ms": 382.60000014305115
+        },
+        {
+          "kind": "traffic",
+          "start": 10352.400000095367,
+          "ms": 663.0999999046326
+        }
+      ],
+      "done": true,
+      "loadMs": 1930,
+      "audit": {
+        "rendered": 164,
+        "compact": 164,
+        "domElements": 4285,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "c4cb445e",
+        "dimensions": "c3ce9975"
+      },
+      "zoomCpuMs": 204.20000004768372,
+      "panCpuMs": 25.5
+    },
+    {
+      "count": 100,
+      "round": 1,
+      "variant": "after",
+      "methods": {
+        "normalizeTree": {
+          "ms": 11.200000047683716,
+          "calls": 7
+        },
+        "renderTree": {
+          "ms": 95.70000004768372,
+          "calls": 6
+        },
+        "renderNodeContents": {
+          "ms": 20.200000047683716,
+          "calls": 1
+        },
+        "renderNodes": {
+          "ms": 29.40000009536743,
+          "calls": 1
+        }
+      },
+      "jobs": [
+        {
+          "kind": "compact",
+          "start": 12161.600000143051,
+          "ms": 21.399999856948853
+        },
+        {
+          "kind": "compact",
+          "start": 12182.5,
+          "ms": 807.1000001430511
+        },
+        {
+          "kind": "traffic",
+          "start": 12989.100000143051,
+          "ms": 1274.0999999046326
+        }
+      ],
+      "done": true,
+      "loadMs": 3307.9000000953674,
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "zoomCpuMs": 209.40000009536743,
+      "panCpuMs": 34,
+      "controlFrames": [
+        50,
+        16.700000000000728,
+        1016.5999999999985
+      ],
+      "zoomFrames": [
+        1000,
+        50,
+        50,
+        16.700000000000728,
+        66.69999999999709,
+        33.30000000000291
+      ],
+      "panFrames": [
+        66.70000000000073,
+        1000,
+        32.5,
+        50.79999999999927,
+        33.39999999999782,
+        33.10000000000218
+      ]
+    }
+  ],
+  "confirmationSamples": [
+    {
+      "round": 0,
+      "variant": "after",
+      "count": 30,
+      "done": true,
+      "loadMs": 907.9000000953674,
+      "audit": {
+        "rendered": 104,
+        "compact": 104,
+        "domElements": 2815,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "58e4ecc7",
+        "dimensions": "36be5fe9"
+      }
+    },
+    {
+      "round": 0,
+      "variant": "after",
+      "count": 100,
+      "done": true,
+      "loadMs": 3357.2000000476837,
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "zoom": [
+        297.89999985694885,
+        183.29999995231628,
+        203.89999985694885,
+        247.89999985694885,
+        194.20000004768372
+      ],
+      "pan": [
+        49.40000009536743,
+        35.60000014305115,
+        35.90000009536743,
+        35.60000014305115,
+        36.299999952316284
+      ]
+    },
+    {
+      "round": 1,
+      "variant": "before",
+      "count": 30,
+      "done": true,
+      "loadMs": 868.0999999046326,
+      "audit": {
+        "rendered": 104,
+        "compact": 104,
+        "domElements": 2815,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "58e4ecc7",
+        "dimensions": "36be5fe9"
+      }
+    },
+    {
+      "round": 1,
+      "variant": "before",
+      "count": 100,
+      "done": true,
+      "loadMs": 3122.5999999046326,
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "zoom": [
+        282.90000009536743,
+        193.90000009536743,
+        216.89999985694885,
+        190.70000004768372,
+        189.89999985694885
+      ],
+      "pan": [
+        35.89999985694885,
+        34.700000047683716,
+        37.5,
+        34.40000009536743,
+        35.200000047683716
+      ]
+    },
+    {
+      "round": 2,
+      "variant": "after",
+      "count": 30,
+      "done": true,
+      "loadMs": 866.7000000476837,
+      "audit": {
+        "rendered": 104,
+        "compact": 104,
+        "domElements": 2815,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "58e4ecc7",
+        "dimensions": "36be5fe9"
+      }
+    },
+    {
+      "round": 2,
+      "variant": "after",
+      "count": 100,
+      "done": true,
+      "loadMs": 3137.7000000476837,
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "zoom": [
+        276.5,
+        205.19999980926514,
+        206.20000004768372,
+        206.70000004768372,
+        235.5
+      ],
+      "pan": [
+        38.60000014305115,
+        36.40000009536743,
+        35,
+        35.39999985694885,
+        35.799999952316284
+      ]
+    },
+    {
+      "round": 3,
+      "variant": "before",
+      "count": 30,
+      "done": true,
+      "loadMs": 928.0999999046326,
+      "audit": {
+        "rendered": 104,
+        "compact": 104,
+        "domElements": 2815,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "58e4ecc7",
+        "dimensions": "36be5fe9"
+      }
+    },
+    {
+      "round": 3,
+      "variant": "before",
+      "count": 100,
+      "done": true,
+      "loadMs": 3067.0999999046326,
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "zoom": [
+        215.29999995231628,
+        197.10000014305115,
+        244.70000004768372,
+        245,
+        201.09999990463257
+      ],
+      "pan": [
+        35.799999952316284,
+        36.299999952316284,
+        39.200000047683716,
+        36.09999990463257,
+        36.60000014305115
+      ]
+    }
+  ],
+  "limitations": [
+    "Full expanded Fit remains around 2%; dense full-view edge crossings are not globally eliminated.",
+    "Reliable operational frame/paint measurements remain open.",
+    "Dense neighborhood aggregation is not implemented; explicit 200-node budget, pending count, filters and +100 reveal are provided.",
+    "Kubernetes and Wall entry integration are phase four.",
+    "Existing 14 test failures and 60 non-D3 dependency audit findings remain."
+  ]
+}

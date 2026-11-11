@@ -1,6 +1,6 @@
 import * as assert from 'assert'
 import { infrastructureRelation, verifiedLinuxDummy } from '../src/InfrastructureRelations'
-import { connectionRelationKind, RelationNode, RelationEdge } from '../src/TopologyRelationTraversal'
+import { connectionRelationKind, TopologyRelationGraph, RelationNode, RelationEdge } from '../src/TopologyRelationTraversal'
 const node = (id: string, Type: string, data: any = {}): RelationNode => ({ id, data: { Type, ...data } })
 const edge = (source: RelationNode, target: RelationNode, RelationType = 'layer2', data: any = {}): RelationEdge =>
     ({ id: 'edge', source, target, data: { RelationType, ...data } })
@@ -23,6 +23,8 @@ describe('Infrastructure relation evidence', () => {
         assert.ok(verifiedLinuxDummy(dummy))
         assert.equal(infrastructureRelation(edge(bridge, dummy))?.type, 'virtual')
         assert.equal(connectionRelationKind(edge(bridge, dummy)), 'network')
+        const graph = new TopologyRelationGraph(new Map([bridge, dummy].map(n => [n.id, n])), [edge(bridge, dummy)])
+        assert.ok(graph.traverse('bridge', 'all').nodeIDs.has('dummy'))
         assert.equal(infrastructureRelation(edge(bridge, node('placeholder', 'dummy'))), undefined)
         assert.equal(connectionRelationKind(edge(bridge, node('placeholder', 'dummy'))), 'unknown')
         assert.equal(infrastructureRelation(edge(node('other', 'bridge', { IfIndex: 1 }), dummy)), undefined)

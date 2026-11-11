@@ -136,6 +136,7 @@ import {
   GlobalOutlined,
   HistoryOutlined,
   InfoCircleOutlined,
+  NodeIndexOutlined,
   KeyOutlined,
   MinusCircleFilled,
   QuestionCircleFilled,
@@ -4110,6 +4111,14 @@ class App extends React.Component<Props, State> {
     this.connectionDisplayTags().forEach(tag => this.tc?.setLinkTagState(tag, next))
   }
 
+  private relationshipAnchorID(): string {
+    // A previous synthetic group can remain in the detail-tab selection list
+    // after a full group rebuild. Use the currently selected canonical object.
+    const selected = this.props.selection.slice().reverse().find(element => element.type === 'node'
+      && this.tc?.nodes?.get(element.id)?.state.selected)
+    return selected?.id || ''
+  }
+
   renderTopologyDisplayOptions(classes: any) {
     const connectionState = this.connectionDisplayState()
     return <div className="netdive-topology-view-checks" data-netdive-display-options="true" role="group" aria-label="보기 설정">
@@ -4132,6 +4141,8 @@ class App extends React.Component<Props, State> {
         {!this.isKubernetesLayerActive() && <React.Fragment>
           <AntCheckbox checked={this.state.infrastructureObjectNodes}
             onChange={event => this.setState({ infrastructureObjectNodes: event.target.checked })}>간결한 객체 노드</AntCheckbox>
+          <AntButton size="small" icon={<NodeIndexOutlined />} disabled={!this.relationshipAnchorID()}
+            onClick={() => this.tc?.openRelationshipExplorer(this.relationshipAnchorID(), true)}>주변 관계 탐색</AntButton>
           <InfrastructureVMLayoutControl inline value={this.state.infrastructureVMLayout} result={this.state.infrastructureVMLayoutResult}
             onChange={infrastructureVMLayout => this.setState({ infrastructureVMLayout })} />
           <AntCheckbox checked={this.state.topologyDisplayOptions.hideDownNodes}

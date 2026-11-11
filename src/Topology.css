@@ -1592,6 +1592,37 @@ svg {
 }
 .topology-group-region--infrastructure[data-shape="host-rectangle"] .topology-group-region__base,
 .topology-group-region--infrastructure[data-shape="host-rectangle"] .topology-group-region__pattern { display: none; }
+.relationship-explorer {
+    position: absolute;
+    z-index: 5;
+    left: 154px;
+    top: 16px;
+    width: 320px;
+    max-height: calc(100% - 40px);
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid var(--netdive-ant-border, #d9e2ef);
+    border-radius: 12px;
+    color: var(--netdive-ant-text, #17233c);
+    background: var(--topology-object-surface, #fff);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .06);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12px;
+}
+.relationship-explorer__header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.relationship-explorer__header strong { white-space: nowrap; }
+.relationship-explorer__anchor { overflow-wrap: anywhere; font-weight: 600; }
+.relationship-explorer__filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.relationship-explorer__relation { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 6px; background: var(--netdive-ant-hover, #f5f8fd); overflow-wrap: anywhere; }
+.relationship-explorer small { color: var(--netdive-ant-muted, #63748d); line-height: 1.6; }
+.is-relationship-explorer .links .relationship-edge--membership { stroke-dasharray: 5 4; stroke: var(--topology-hiera-links); }
+.is-relationship-explorer .links .relationship-edge--placement { stroke-dasharray: 2 4; stroke: var(--topology-hiera-links); }
+.is-relationship-explorer .links .relationship-edge--physical { stroke-width: 2; }
+.is-relationship-explorer .links .relationship-edge-selected { stroke: var(--topology-link-overlay-selected); stroke-width: 3; }
+.is-relationship-explorer .link-overlay { stroke-width: 6; stroke-opacity: .35; }
+.is-relationship-explorer .topology-group-regions { display: none; }
 .topology-host-caption foreignObject { overflow: visible; }
 .topology-host-caption__name {
     box-sizing: border-box;

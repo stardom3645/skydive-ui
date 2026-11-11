@@ -1,5 +1,5 @@
 /** Semantic graph traversal. No screen coordinates, display parents, name/IP matching or traffic inference. */
-import { verifiedDummyBridge } from './InfrastructureRelations'
+import { verifiedDummyBridge, infrastructureRelation, InfrastructureRelationType } from './InfrastructureRelations'
 export type ConnectionScope = 'direct' | 'all'
 export interface RelationNode { id: string; data: any }
 export interface RelationEdge { id: string; source: RelationNode; target: RelationNode; data: any }
@@ -7,6 +7,10 @@ type Phase = 'seed' | 'up' | 'down' | 'both' | 'reference' | 'terminal'
 type Kind = 'owner' | 'network' | 'reference' | 'placement' | 'unknown'
 export interface ConnectionTraversal {
     nodeIDs: Set<string>; linkIDs: Set<string>; truncated: boolean; examined: number; unknownRelations: number
+}
+export interface RelationshipNeighborhood {
+    nodeIDs: Set<string>; linkIDs: Set<string>; distances: Map<string, number>
+    omittedNodes: number; unknownRelations: number; truncated: boolean
 }
 export function connectionEvidenceLabel(node: RelationNode | undefined, relatedCount: number): string {
     const collection = String(node?.data?.K8s?.CollectionStatus || node?.data?.CollectionStatus || node?.data?.CollectionState || '').toLowerCase()
@@ -75,9 +79,41 @@ export class TopologyRelationGraph {
         const value = t === 'bridge'
             ? (this.adjacent.get(node.id) || []).some(edge => type(edge.source) === 'vlan' || type(edge.target) === 'vlan') ? 6 : 4
             : ({ switch: 0, switchport: 1, host: 1, device: 2, nic: 2, interface: 2, bond: 3,
-                vlan: 5, ovsport: 5, port: 5, ovsbridge: 6, openvswitch: 6, tuntap: 7, tun: 7, tap: 7, veth: 7, internal: 7, patch: 7, libvirt: 8 } as Record<string, number>)[t]
+                vlan: 5, ovsport: 5, port: 5, ovsbridge: 6, openvswitch: 6, tuntap: 7, tun: 7, tap: 7, veth: 7, internal: 7, patch: 7, dummy: 7, libvirt: 8 } as Record<string, number>)[t]
         this.tiers.set(node.id, value)
         return value
+    }
+    /** Explicit undirected hop distance over verified Infrastructure relations.
+     * Edge direction/evidence remains on the original edge. Display parents and
+     * interface measurements never create reachability. Filters apply at each hop. */
+    neighborhood(seed: string, hops: number, types: Set<InfrastructureRelationType>, limit = 200, now = Date.now()): RelationshipNeighborhood {
+        const distances = new Map<string, number>(), links = new Map<string, RelationEdge>(), unknown = new Set<string>()
+        const queue = this.nodes.has(seed) ? [seed] : []
+        if (queue.length) distances.set(seed, 0)
+        let truncated = false, examined = 0
+        for (let i = 0; i < queue.length; i++) {
+            const id = queue[i], depth = distances.get(id)!
+            for (const edge of this.adjacent.get(id) || []) {
+                if (++examined > 20000) { truncated = true; break }
+                if (!active(edge, now)) continue
+                // Kubernetes entry is phase four, not an unclassified Infra edge.
+                if (kube(edge.source) || kube(edge.target)) continue
+                const info = infrastructureRelation(edge)
+                if (!info) { unknown.add(edge.id); continue }
+                if (!types.has(info.type)) continue
+                const next = edge.source.id === id ? edge.target.id : edge.source.id
+                if (depth < Math.max(1, Math.min(6, hops)) && !distances.has(next)) {
+                    if (distances.size >= 1000) { truncated = true; continue }
+                    distances.set(next, depth + 1); queue.push(next)
+                }
+                links.set(edge.id, edge)
+            }
+            if (examined > 20000) break
+        }
+        const nodeIDs = new Set(queue.slice(0, Math.max(1, limit)))
+        return { nodeIDs, distances, linkIDs: new Set(Array.from(links.values())
+            .filter(edge => nodeIDs.has(edge.source.id) && nodeIDs.has(edge.target.id)).map(edge => edge.id)),
+            omittedNodes: Math.max(0, distances.size - nodeIDs.size), unknownRelations: unknown.size, truncated }
     }
     traverse(seed: string, scope: ConnectionScope, limits: { nodes?: number; edges?: number; depth?: number; now?: number } = {}): ConnectionTraversal {
         const result: ConnectionTraversal = { nodeIDs: new Set([seed]), linkIDs: new Set(), truncated: false, examined: 0, unknownRelations: 0 }

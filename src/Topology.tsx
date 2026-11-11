@@ -78,7 +78,9 @@ import {
     TopologyRankedRelationEdge,
     TopologyRelationPathEdge,
 } from './TopologyConnectionFocus'
-import { TopologyRelationGraph, connectionEvidenceLabel, ConnectionScope, RelationEdge } from './TopologyRelationTraversal'
+import { TopologyRelationGraph, connectionEvidenceLabel, ConnectionScope, RelationEdge, RelationshipNeighborhood } from './TopologyRelationTraversal'
+import { infrastructureRelation, InfrastructureRelationType, infrastructureRelationLabels } from './InfrastructureRelations'
+import { RelationshipExplorerControls, RelationshipExplorerInfo } from './RelationshipExplorerControls'
 import TopologyContextMenu, { TopologyContextMenuAction } from './TopologyContextMenu'
 import { currentProblems, ProblemStatus, problemStatusLabels } from './CurrentProblems'
 import { problemRelatedResources } from './ProblemAnalysis'
@@ -786,6 +788,12 @@ export class Topology extends React.Component<Props, {}> {
     private kubernetesProblemsGroupSnapshot: Map<string, NodeState> | null
     private collectedRelations = new Map<string, RelationEdge>()
     private relationGraphCache?: TopologyRelationGraph
+    private relationshipExplorer?: { anchorID: string; hops: number; types: Set<InfrastructureRelationType>; limit: number; relationID?: string }
+    private relationshipNeighborhood?: RelationshipNeighborhood
+    private relationshipFullView?: { transform: typeof zoomIdentity; expanded: Map<string, boolean>;
+        groups: Map<string, NodeState>; displayed: Set<string> }
+    private relationshipReturnViewport?: typeof zoomIdentity
+    private relationshipLastView?: { anchorID: string; hops: number; types: Set<InfrastructureRelationType>; limit: number; transform: typeof zoomIdentity }
     private topologyNodeFocus: TopologyNodeFocus | null
     private problemViewportMoving = false
     private problemViewportRenderPending = false
@@ -1407,6 +1415,9 @@ export class Topology extends React.Component<Props, {}> {
     beginTopologyLoad() { this.startup?.begin(); this.hoverPreview?.hide() }
 
     private initTree() {
+        this.relationshipExplorer = undefined; this.relationshipNeighborhood = undefined
+        this.relationshipFullView = undefined; this.relationshipReturnViewport = undefined
+        this.relationshipLastView = undefined
         if (this.relationHoverFrame) window.cancelAnimationFrame(this.relationHoverFrame)
         this.relationHoverFrame = 0
         this.relationHoveredID = undefined
@@ -1453,6 +1464,10 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     expandAllNodes() {
+        if (this.relationshipExplorer) {
+            this.relationshipExplorer.hops = Math.min(6, this.relationshipExplorer.hops + 1)
+            this.refreshRelationshipExplorer(); return
+        }
         if (this.props.infrastructureNodeView === 'objects' && this.nodeTagActive.toLowerCase() !== 'kubernetes') {
             // Expand is a drilldown at the current reading scale. Explicit Fit
             // remains available for an overview of the entire expanded graph.
@@ -1499,6 +1514,9 @@ export class Topology extends React.Component<Props, {}> {
     // - root 아래의 모든 Node.expanded 를 false 로
     // - 그룹 상태(groupStates)도 모두 접힌 상태로 초기화합니다.
     collapseAllNodes() {
+        if (this.relationshipExplorer) {
+            this.relationshipExplorer.hops = 1; this.refreshRelationshipExplorer(); return
+        }
         // 1) 실제 Node 트리 전체를 접기 (root 는 보존)
         const collapse = (node: Node | null, isRoot: boolean) => {
             if (!node) {
@@ -1593,6 +1611,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     activeNodeTag(tag: string) {
+        if (this.relationshipExplorer && tag !== this.nodeTagActive) this.closeRelationshipExplorer()
         for (const [key, state] of this.nodeTagStates.entries()) {
             this.nodeTagStates.set(key, false)
         }
@@ -2192,7 +2211,7 @@ export class Topology extends React.Component<Props, {}> {
         // path set without forcing expanded state after initial activation.
         this.refreshKubernetesAttentionPaths()
 
-        var [tree, _] = this.cloneTree(node, null)
+        var tree = this.relationshipExplorer ? this.relationshipTree() : this.cloneTree(node, null)[0]
         if (!tree) {
             return null
         }
@@ -2227,6 +2246,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     expand(node: Node) {
+        if (this.relationshipExplorer) { this.openRelationshipExplorer(node.id); return }
         const isGroup = this.groupStates.has(node.id)
         // Every Infrastructure branch can move when sibling hosts are packed,
         // not just summary groups. Capture before changing the tree so the
@@ -2278,6 +2298,14 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private visibleLinks(): Array<Link> {
+        if (this.relationshipExplorer && this.relationshipNeighborhood) {
+            return Array.from(this.relationshipNeighborhood.linkIDs, id => {
+                const edge = this.collectedRelations.get(id)!
+                const original = this.links.get(id)
+                return new Link(id, original?.tags || [], edge.source as Node, edge.target as Node,
+                    edge.data, original?.state || { selected: this.relationshipExplorer?.relationID === id })
+            })
+        }
         if (this.visibleLinksCache) {
             return this.visibleLinksCache
         }
@@ -2606,11 +2634,11 @@ export class Topology extends React.Component<Props, {}> {
     private usesInfrastructureObjectNode(node: D3Node): boolean {
         return node.data.type !== WrapperType.Hidden && node.data.wrapped !== this.root
             && this.nodeTagActive.toLowerCase() !== 'kubernetes'
-            && infrastructureObjectNodeEnabled(node.data.wrapped, node.data.type === WrapperType.Group, this.props.infrastructureNodeView)
+            && infrastructureObjectNodeEnabled(node.data.wrapped, node.data.type === WrapperType.Group, this.relationshipExplorer ? 'objects' : this.props.infrastructureNodeView)
     }
 
     private topologyLayoutCardWidth(node: D3Node): number {
-        if (this.props?.infrastructureNodeView && this.props.infrastructureNodeView !== 'cards' && this.usesInfrastructureObjectNode(node)) return INFRASTRUCTURE_OBJECT_SIZE.width
+        if ((this.relationshipExplorer || this.props?.infrastructureNodeView && this.props.infrastructureNodeView !== 'cards') && this.usesInfrastructureObjectNode(node)) return INFRASTRUCTURE_OBJECT_SIZE.width
         const cached = this.cardWidthCache?.get(node)
         if (cached !== undefined) return cached
         const width = topologyCardDimensions(node.data.wrapped, node.data.type === WrapperType.Group).width
@@ -2619,7 +2647,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private topologyLayoutCardHeight(node: D3Node): number {
-        if (this.props?.infrastructureNodeView && this.props.infrastructureNodeView !== 'cards' && this.usesInfrastructureObjectNode(node)) return infrastructureObjectNodeSize(node.data.type === WrapperType.Group).height
+        if ((this.relationshipExplorer || this.props?.infrastructureNodeView && this.props.infrastructureNodeView !== 'cards') && this.usesInfrastructureObjectNode(node)) return infrastructureObjectNodeSize(node.data.type === WrapperType.Group).height
         const cached = this.cardHeightCache?.get(node)
         if (cached !== undefined) return cached
         const height = topologyCardDimensions(node.data.wrapped, node.data.type === WrapperType.Group,
@@ -3172,6 +3200,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     selectNode(id: string, active: boolean = true, keepExisting: boolean = false, deferRender: boolean = false) {
+        if (active && !deferRender && this.relationshipExplorer && this.nodes.has(id) && !this.relationshipNeighborhood?.nodeIDs.has(id)) this.openRelationshipExplorer(id)
         let n = this.nodeByID(id)
         if (!n) {
             return
@@ -3287,6 +3316,12 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     selectLink(id: string, active: boolean) {
+        if (this.relationshipExplorer && this.relationshipNeighborhood?.linkIDs.has(id)) {
+            this.relationshipExplorer.relationID = active ? id : undefined
+            this.gLinks.selectAll('path.link').classed('relationship-edge-selected', (link: Link) => active && link.id === id)
+            this.forceUpdate()
+            return
+        }
         let l = this.links.get(id)
         if (!l) {
             return
@@ -3368,6 +3403,11 @@ export class Topology extends React.Component<Props, {}> {
         // the graph for context but must not expand the measured bounds.
         // Use final coordinates of the active rendered nodes. The SVG group
         // still contains exiting nodes and intermediate animated positions.
+        // Dense neighborhoods remain navigable at their anchor; fitting hundreds
+        // of cards is not a useful initial view. Filters/explicit reveal narrow it.
+        if (this.relationshipExplorer && (this.relationshipNeighborhood?.nodeIDs.size || 0) > 30) {
+            nodeIDs = new Set([this.relationshipExplorer.anchorID]); maxScale = Math.min(maxScale, .65)
+        }
         var bounds = nodeIDs && nodeIDs.size > 0
             ? this.renderedNodeBounds(nodeIDs)
             : this.renderedNodeBounds(new Set(this.d3nodes.keys()))
@@ -3381,10 +3421,21 @@ export class Topology extends React.Component<Props, {}> {
         }
         var midX = bounds.x + width / 2, midY = bounds.y + height / 2
 
-        const usableWidth = Math.max(320, viewSize.width - topologyLevelLabelSafeInset)
-        var scale = Math.max(0.02, Math.min(minScale, maxScale), Math.min(maxScale, 0.65 / Math.max(width / usableWidth, height / viewSize.height)))
+        let left = topologyLevelLabelSafeInset, right = viewSize.width
+        if (this.relationshipExplorer) {
+            const svg = this.svg.node().getBoundingClientRect()
+            const controls = this.svgDiv?.querySelector('.relationship-explorer')?.getBoundingClientRect()
+            if (controls) left = Math.max(left, controls.right - svg.left + 16)
+            document.querySelectorAll('[data-netdive-object-panel="true"]').forEach(panel => {
+                const rect = panel.getBoundingClientRect()
+                if (rect.width > 0 && rect.left > svg.left) right = Math.min(right, rect.left - svg.left - 16)
+            })
+        }
+        const usableWidth = Math.max(this.relationshipExplorer ? 240 : 320, right - left)
+        const fitPadding = this.relationshipExplorer ? .9 : .65
+        var scale = Math.max(0.02, Math.min(minScale, maxScale), Math.min(maxScale, fitPadding / Math.max(width / usableWidth, height / viewSize.height)))
 
-        this.absTransformX = topologyLevelLabelSafeInset + usableWidth / 2 - midX * scale
+        this.absTransformX = left + usableWidth / 2 - midX * scale
         this.absTransformY = viewSize.height / 2 - midY * scale
 
         // Whole-scene bounds still determine scale, but expanding another
@@ -3863,6 +3914,81 @@ export class Topology extends React.Component<Props, {}> {
             hiddenNodeCount, truncated: result.truncated, unknownRelations: result.unknownRelations }
     }
 
+    /** A scoped presentation of the same collected graph. Canonical parents,
+     * expansion, grouping and relation data are never rewritten for exploration. */
+    openRelationshipExplorer(id: string, resume = false): boolean {
+        const node = this.nodes.get(id)
+        if (!node || node.data?.IsTopologyGroup || this.nodeTagActive.toLowerCase() === 'kubernetes'
+            || ['k8s', 'kubernetes'].includes(String(node.data?.Manager || '').toLowerCase())) return false
+        if (!this.relationshipExplorer) this.relationshipFullView = {
+            transform: (this.svg.node() as any).__zoom || zoomIdentity,
+            expanded: new Map(Array.from(this.nodes, ([id, node]) => [id, !!node.state.expanded])),
+            groups: new Map(Array.from(this.groupStates, ([id, state]) => [id, { ...state }])),
+            displayed: new Set(this.selectedGroupListNodeIDs)
+        }
+        const previous = resume && this.relationshipLastView?.anchorID === id ? this.relationshipLastView : undefined
+        this.relationshipExplorer = previous ? { anchorID: id, hops: previous.hops, types: new Set(previous.types), limit: previous.limit }
+            : { anchorID: id, hops: 1, types: new Set(Object.keys(infrastructureRelationLabels) as InfrastructureRelationType[]), limit: 200 }
+        this.clearTopologyNodeFocus(); this.clearInfrastructureFocus(); this.hoverPreview?.hide()
+        this.selectNode(id, true, false, true)
+        if (previous) this.relationshipReturnViewport = previous.transform
+        this.refreshRelationshipExplorer(!previous)
+        return true
+    }
+
+    closeRelationshipExplorer() {
+        if (!this.relationshipExplorer) return
+        const saved = this.relationshipFullView
+        const view = this.relationshipExplorer
+        this.relationshipLastView = { anchorID: view.anchorID, hops: view.hops, types: new Set(view.types), limit: view.limit,
+            transform: (this.svg.node() as any).__zoom || zoomIdentity }
+        this.relationshipExplorer = undefined; this.relationshipNeighborhood = undefined; this.relationshipFullView = undefined
+        if (saved) {
+            saved.expanded.forEach((expanded, id) => { const node = this.nodes.get(id); if (node) node.state.expanded = expanded })
+            this.groupStates = new Map(Array.from(saved.groups, ([id, state]) => [id, { ...state, selected: false, mouseover: false }]))
+            this.selectedGroupListNodeIDs = new Set(saved.displayed)
+            this.relationshipReturnViewport = saved.transform
+        }
+        this.refreshRelationshipExplorer(false)
+    }
+
+    private refreshRelationshipExplorer(fit = true) {
+        this.cancelScheduledZoomFit(); this.svg.interrupt(); this.hoverPreview?.hide()
+        this.infrastructureSceneLayout = undefined; this.infrastructureCompactKey = ''; this.infrastructureCompactVMKey = ''
+        this.infrastructureCompactPlan = undefined; this.infrastructurePresentationChangePending = true
+        this.invalidated = true; this.resetCacheAndRenderTree(); this.forceUpdate()
+        if (fit) this.zoomFitAfterRender(.28, .8)
+    }
+
+    private relationshipTree(): NodeWrapper {
+        const root = new NodeWrapper(this.root.id, WrapperType.Normal, this.root, null)
+        const wrappers = new Map<string, NodeWrapper>()
+        this.relationshipNeighborhood?.nodeIDs.forEach(id => {
+            const node = this.nodes.get(id)
+            if (node) wrappers.set(id, new NodeWrapper(id, WrapperType.Normal, node, root))
+        })
+        // Layout containment is allowed only for a verified collected owner.
+        // Network adjacency is drawn as an edge, never promoted to ownership.
+        const owners = new Map<string, string>(), ownerPriority = new Map<string, number>()
+        this.relationshipNeighborhood?.linkIDs.forEach(id => {
+            const edge = this.collectedRelations.get(id)!, info = infrastructureRelation(edge)
+            const priority = edge.data.RelationType === 'vownership' ? 3 : edge.data.RelationType === 'ownership' ? 2 : 1
+            if (info?.directed && (edge.source as Node).getWeight() <= (edge.target as Node).getWeight()
+                && priority > (ownerPriority.get(edge.target.id) || 0)) {
+                owners.set(edge.target.id, edge.source.id); ownerPriority.set(edge.target.id, priority)
+            }
+        })
+        wrappers.forEach(wrapper => {
+            const parent = wrappers.get(owners.get(wrapper.id) || '') || root
+            wrapper.parent = parent; parent.children.push(wrapper)
+        })
+        const sort = (node: NodeWrapper) => {
+            node.children.sort((a, b) => this.props.sortNodesFnc(a.wrapped, b.wrapped)); node.children.forEach(sort)
+        }
+        sort(root)
+        return root
+    }
+
     private setConnectionScope(scope: ConnectionScope) {
         const focus = this.topologyNodeFocus
         if (focus?.mode !== 'connections') return
@@ -3958,6 +4084,7 @@ export class Topology extends React.Component<Props, {}> {
 
     /** Called only by the problem screen, after the normal navigation route. */
     focusProblemResource(nodeID: string): boolean {
+        if (this.relationshipExplorer) this.closeRelationshipExplorer()
         const node = this.nodes.get(nodeID)
         if (!node) return false
         this.clearTopologyNodeFocus(false)
@@ -4258,6 +4385,7 @@ export class Topology extends React.Component<Props, {}> {
             { key: 'center', text: '화면 중앙으로 이동', section: 'navigation', callback: () => this.centerNode(node) }
         ]
         if (this.nodes.has(node.id) && !node.data?.IsTopologyGroup) {
+            if (this.nodeTagActive.toLowerCase() !== 'kubernetes') items.push({ key: 'explore', text: '주변 관계 탐색', section: 'navigation', callback: () => { this.openRelationshipExplorer(node.id) } })
             const connectionFocusActive = this.topologyNodeFocus?.mode === 'connections'
                 && this.topologyNodeFocus.focusedNodeID === d.data.id
             items.push({
@@ -4634,6 +4762,9 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     focusInfrastructureNodes(nodeIDs: string[], anchorNodeID?: string, revealTargets: boolean = false, fitViewport: boolean = true) {
+        if (this.relationshipExplorer && nodeIDs.length) {
+            this.openRelationshipExplorer(anchorNodeID || nodeIDs[0]); return
+        }
         this.clearInfrastructureFocus()
         this.unpinNodes()
         const targets = new Set(nodeIDs)
@@ -5126,6 +5257,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private linkDisplayOpacity(link: Link): number {
+        if (this.relationshipExplorer) return this.relationshipNeighborhood?.linkIDs.has(link.id) ? 1 : 0
         // Group selection alone never selects its children. A real, explicitly
         // selected bridge may reveal each collected relation to a collapsed
         // endpoint; the group is only its drawing anchor, never a measurement.
@@ -5279,6 +5411,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private isLinkVisible(link: Link): boolean {
+        if (this.relationshipExplorer) return !!this.relationshipNeighborhood?.linkIDs.has(link.id)
         if (isExpiredLLDPLink(link)) return false
         if ((link.data?.KubernetesPodOwnershipGuide || link.data?.KubernetesStorageBindingLink)
             && this.nodeTagActive.toLowerCase() === 'kubernetes') return true
@@ -5756,7 +5889,7 @@ export class Topology extends React.Component<Props, {}> {
     private renderHieraLinks(root: any) {
         // Kubernetes ownership uses the existing solid-link renderer. Do not
         // add a second hierarchy path over a collected workload/Pod link.
-        const edges = this.nodeTagActive.toLowerCase() === 'kubernetes' ? [] : root.links()
+        const edges = this.relationshipExplorer || this.nodeTagActive.toLowerCase() === 'kubernetes' ? [] : root.links()
         const hieraLinker = (edge: any) => (!this.relocatedSwitchPorts.has(edge.source.data.id) && !this.relocatedSwitchPorts.has(edge.target.data.id)
             && this.infrastructureCompactPlan?.routes.get(`hierarchy:${edge.source.data.id}->${edge.target.data.id}`)?.path) || topologyCardEdge(
             this.topologyEdgeBounds(edge.source), this.topologyEdgeBounds(edge.target), true)
@@ -6245,10 +6378,19 @@ export class Topology extends React.Component<Props, {}> {
         var classes = new Array<string>()
         var attrs = this.renderedLinkAttrs(d)
         return classes.concat("link", attrs.classes, d.data?.KubernetesPodOwnershipGuide ? 'is-kubernetes-pod-owner' : '',
-            attrs.directed ? directedClass(d) : "").join(" ")
+            this.relationshipExplorer?.relationID === d.id ? 'relationship-edge-selected' : '',
+            attrs.directed ? this.relationshipExplorer ? 'directed' : directedClass(d) : "").join(" ")
     }
 
     private renderedLinkAttrs(link: Link): LinkAttrs {
+        if (this.relationshipExplorer) {
+            const info = infrastructureRelation(link)
+            const original = this.links.get(link.id)
+            const attrs = original ? this.props.linkAttrs(original) : undefined
+            return { classes: [`relationship-edge--${info?.type || 'unknown'}`], directed: info?.directed || false,
+                label: info?.directed ? '' : attrs?.label || '', icon: '', iconClass: '', href: '',
+                trafficNote: `${info?.label || ''} · ${info?.evidence || ''}. 저장 방향은 트래픽 방향이 아닙니다.` }
+        }
         // Grouping changes drawing endpoints, not the NICs that collected traffic.
         return this.props.linkAttrs(this.links.get(link.id) || link)
     }
@@ -6568,6 +6710,7 @@ export class Topology extends React.Component<Props, {}> {
         link.select('title').text((d: Link) => this.linkTrafficTooltip(d))
         link
             .attr("class", (d: Link) => isVisible(d) ? this.linkClass(d) : 'link')
+            .attr('data-relationship-id', (d: Link) => this.relationshipExplorer ? d.id : null)
             .attr('data-source-id', (d: Link) => d.data?.KubernetesPodOwnershipGuide || d.data?.KubernetesStorageBindingLink ? d.source.id : null)
             .attr('data-target-id', (d: Link) => d.data?.KubernetesPodOwnershipGuide || d.data?.KubernetesStorageBindingLink ? d.target.id : null)
             .attr('data-storage-binding', (d: Link) => d.data?.KubernetesStorageBindingLink ? 'true' : null)
@@ -6891,6 +7034,14 @@ export class Topology extends React.Component<Props, {}> {
         // Keep receiving data during every pan/zoom, but paint the latest
         // scene once on release instead of rebuilding it beneath the gesture.
         if (this.deferProblemViewportRender()) return
+        if (this.relationshipExplorer && !this.nodes.has(this.relationshipExplorer.anchorID)) {
+            this.closeRelationshipExplorer(); return
+        }
+        if (this.relationshipExplorer) {
+            if (!this.relationGraphCache) this.relationGraphCache = new TopologyRelationGraph(this.nodes, this.collectedRelations.values())
+            const view = this.relationshipExplorer
+            this.relationshipNeighborhood = this.relationGraphCache.neighborhood(view.anchorID, view.hops, view.types, view.limit)
+        }
         this.infrastructureGeometry?.beginFrame()
         // Preflight against a new hierarchy, keeping the last committed SVG
         // and its matching endpoints interactive until both worker passes are
@@ -6926,7 +7077,7 @@ export class Topology extends React.Component<Props, {}> {
         // Reserve the width actually rendered, including secondary labels and
         // the stacked backplates of proxy groups, before flextree places cards.
         root.each((node: D3Node) => {
-            if (this.props?.infrastructureNodeView === 'objects' && this.nodeTagActive.toLowerCase() !== 'kubernetes'
+            if ((this.relationshipExplorer || this.props?.infrastructureNodeView === 'objects') && this.nodeTagActive.toLowerCase() !== 'kubernetes'
                 && !['k8s', 'kubernetes'].includes(String(node.data.wrapped.data?.Manager || '').toLowerCase())) {
                 // One stable step for hidden alignment wrappers and visible
                 // objects. Existing lane clearance still reserves traffic and
@@ -6935,7 +7086,7 @@ export class Topology extends React.Component<Props, {}> {
             }
             if (node.data.type === WrapperType.Hidden || node.data.wrapped === this.root) return
             const backplate = node.data.type === WrapperType.Group && !topologyGroupFullyExpanded(node.data.wrapped) ? topologyGroupStackOffset : 0
-            node.data.size[0] = this.props?.infrastructureNodeView && this.props.infrastructureNodeView !== 'cards' && this.usesInfrastructureObjectNode(node)
+            node.data.size[0] = (this.relationshipExplorer || this.props?.infrastructureNodeView && this.props.infrastructureNodeView !== 'cards') && this.usesInfrastructureObjectNode(node)
                 ? this.topologyLayoutCardWidth(node) + backplate + topologySiblingCardGap
                 : Math.max(node.data.size[0], this.topologyLayoutCardWidth(node) + backplate + topologySiblingCardGap)
         })
@@ -6948,7 +7099,10 @@ export class Topology extends React.Component<Props, {}> {
         } else {
             this.tree(root)
             this.separateTopologyLanes(root)
-            this.compactVmLayerLayout(root)
+            // Full-view VM centering assumes complete ownership subtrees. In a
+            // filtered neighborhood a NIC and its VM can be peers. Keep their
+            // disjoint flextree slots rather than centering a VM over that NIC.
+            if (!this.relationshipExplorer) this.compactVmLayerLayout(root)
             this.compactHostSubtreeLayout(root)
             this.layoutKubernetesNamespaces(root)
             this.separateTopologyBranches(root)
@@ -6982,6 +7136,7 @@ export class Topology extends React.Component<Props, {}> {
         const presentationChange = this.infrastructurePresentationChangePending && this.nodeTagActive.toLowerCase() !== 'kubernetes'
         if (this.branchViewportAnchor || presentationChange) this.infrastructureLayoutTransition = true
         this.g.classed('is-infrastructure-scene', this.nodeTagActive.toLowerCase() !== 'kubernetes')
+        this.g.classed('is-relationship-explorer', !!this.relationshipExplorer)
         this.g.classed('is-kubernetes-scene', this.nodeTagActive.toLowerCase() === 'kubernetes')
         this.renderLevels()
         this.renderHieraLinks(root)
@@ -6995,6 +7150,10 @@ export class Topology extends React.Component<Props, {}> {
         // Keep a view switch instant through that resume, so new card borders
         // never accompany paths still interpolating from the old dimensions.
         if (this.branchViewportAnchor || presentationChange) timerFlush()
+        if (this.relationshipReturnViewport) {
+            this.svg.call(this.zoom.transform, this.relationshipReturnViewport)
+            this.relationshipReturnViewport = undefined
+        }
         this.infrastructurePresentationChangePending = false
         this.infrastructureLayoutTransition = previousTransition
         if (this.branchViewportAnchor) this.restoreGroupViewport()
@@ -7043,6 +7202,15 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     render() {
+        const explorer = this.relationshipExplorer, neighborhood = this.relationshipNeighborhood
+        const selected = Array.from(this.nodes.values()).find(node => node.state.selected && !node.data?.IsTopologyGroup && node !== this.root)
+        const relationshipInfos = explorer && neighborhood ? Array.from(neighborhood.linkIDs).reduce<RelationshipExplorerInfo[]>((infos, id) => {
+            const relation = this.collectedRelations.get(id), info = relation && infrastructureRelation(relation)
+            if (relation && info) infos.push({ id, source: this.displayedNodeName(relation.source as Node), target: this.displayedNodeName(relation.target as Node),
+                relation: String(relation.data.RelationType), label: info.label, evidence: info.evidence, directed: info.directed })
+            return infos
+        }, []) : []
+        const inspectedRelation = relationshipInfos.find(relation => relation.id === explorer?.relationID)
         const connectionFocus = this.topologyNodeFocus?.mode === 'connections' ? this.topologyNodeFocus : null
         const problemFocus = this.topologyNodeFocus?.mode === 'problem-navigation' ? this.topologyNodeFocus : null
         const emptyKubernetesLayer = this.nodeTagActive.toLowerCase() === 'kubernetes'
@@ -7065,6 +7233,17 @@ export class Topology extends React.Component<Props, {}> {
                         const node = this.d3nodes.get(id)
                         if (node) this.nodeClicked(node)
                     }} />
+                {explorer && neighborhood && <RelationshipExplorerControls
+                    name={this.displayedNodeName(this.nodes.get(explorer.anchorID)!)} hops={explorer.hops} types={explorer.types}
+                    nodes={neighborhood.nodeIDs.size} edges={neighborhood.linkIDs.size} omitted={neighborhood.omittedNodes}
+                    unknown={neighborhood.unknownRelations} truncated={neighborhood.truncated} relation={inspectedRelation}
+                    relations={relationshipInfos} onRelation={id => this.selectLink(id, true)}
+                    selectedName={selected && selected.id !== explorer.anchorID ? this.displayedNodeName(selected) : undefined}
+                    onHops={hops => { explorer.hops = hops; explorer.relationID = undefined; this.refreshRelationshipExplorer() }}
+                    onTypes={types => { explorer.types = types; explorer.relationID = undefined; this.refreshRelationshipExplorer() }}
+                    onMore={() => { explorer.limit += 100; this.refreshRelationshipExplorer() }}
+                    onAnchor={() => { if (selected) this.openRelationshipExplorer(selected.id) }}
+                    onExit={() => this.closeRelationshipExplorer()} onFit={() => this.zoomFit()} />}
                 {emptyKubernetesLayer && <div
                     className="topology-empty-layer"
                     role="status"
