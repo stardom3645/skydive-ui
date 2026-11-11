@@ -1886,3 +1886,14 @@ svg {
 .topology-scene.is-topology-overview .node > .node-card-bg,
 .topology-scene.is-topology-overview .topology-group-region__shade { filter: none !important; }
 .topology-scene.is-topology-overview .topology-group-region__pattern { visibility: hidden; }
+
+/* The compact Kubernetes scene uses the same quiet frame grammar as hosts. */
+.topology-group-region--objects[data-shape="cluster-rectangle"] .topology-group-region__shade {
+    fill-opacity: .38; stroke-opacity: .38; filter: none;
+}
+.topology-group-region--objects[data-shape="cluster-rectangle"] .topology-group-region__base,
+.topology-group-region--objects[data-shape="cluster-rectangle"] .topology-group-region__pattern { display: none; }
+.is-relationship-explorer .links .relationship-edge--owner { stroke-dasharray: 5 4; }
+.is-relationship-explorer .links .relationship-edge--scheduling { stroke-dasharray: 2 4; }
+.is-relationship-explorer .links .relationship-edge--reference { stroke-width: 1.5; }
+.is-relationship-explorer .links .relationship-edge--storage { stroke-width: 2; }

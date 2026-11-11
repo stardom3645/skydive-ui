@@ -315,7 +315,7 @@ export const topologyGroupRegions = (nodes: TopologyRegionNode[], hostRectangles
             const rectangular = hostRectangles && ['host', 'cluster'].includes(branch.nodes.find(node => node.id === branch.id)!.type || '')
             const bounds = rectangular ? topologyHostRegionBounds(branch.nodes) : undefined
             return { id: branch.id, nodeIDs: branch.nodes.map(node => node.id), bounds,
-                path: rectangular ? infrastructureFrames && bounds && branch.nodes.some(node => node.id === branch.id && node.type === 'host')
+                path: rectangular ? infrastructureFrames && bounds && branch.nodes.some(node => node.id === branch.id && ['host', 'cluster'].includes(node.type || ''))
                     ? topologyInfrastructureFramePath(bounds) : roundedHostRegionPath(branch.nodes)
                     : regionPathFromBands(topologyGroupRegionEnvelope(branch.nodes), 32, true),
                 clipPath: rectangular ? undefined : clips.get(branch.id), variant: regionVariant(branch.id) }

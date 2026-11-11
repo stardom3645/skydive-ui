@@ -1,0 +1,1087 @@
+{
+  "date": "2026-11-11",
+  "baselineCommit": "6223e8a",
+  "branch": "codex/kubernetes-relationship-explorer",
+  "defaultKubernetesView": "cards",
+  "WallImplemented": false,
+  "environment": {
+    "CPU": "Apple M4",
+    "OS": "macOS 26.5.2 arm64",
+    "node": "25.9.0",
+    "npm": "11.12.1",
+    "browser": "Ego Lite / Chromium 156",
+    "viewport": [
+      1600,
+      900
+    ],
+    "fixtureHeight": 720,
+    "conditions": "Production builds, frozen baseline source + identical extended fixture and dependency lock, no network/collector. Warm 8-object mount before measured remounts. Live app pages about:blank, own dev compilers stopped. Small bounded sequential/interleaved samples; not statistical significance. CPU figures are synchronous transform wall time, not OS utilization or RAF/paint latency. No new stable frame-rate claim."
+  },
+  "actualData": {
+    "rawNodes": 1225,
+    "rawEdges": 2796,
+    "kubernetesNodes": 512,
+    "kubernetesEdges": 1009,
+    "types": {
+      "pod": 176,
+      "deployment": 62,
+      "replicaset": 92,
+      "namespace": 44,
+      "service": 49,
+      "daemonset": 16,
+      "persistentvolume": 24,
+      "cluster": 8,
+      "persistentvolumeclaim": 12,
+      "node": 23,
+      "statefulset": 6
+    },
+    "clusters": 8,
+    "counts": {
+      "owner": 236,
+      "membership": 504,
+      "reference": 71,
+      "scheduling": 173,
+      "storage": 25
+    },
+    "unknown": {},
+    "duplicateUID": 0,
+    "missingUID": 0,
+    "nonUIDGraphID": 0
+  },
+  "visual": {
+    "scenes": {
+      "before": {
+        "default": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 1,
+          "compact": 0,
+          "groups": 1,
+          "types": {
+            "cluster": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "partial": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 17,
+          "compact": 0,
+          "groups": 2,
+          "types": {
+            "cluster": 9,
+            "node": 3,
+            "namespace": 1,
+            "persistentvolumeclaim": 2,
+            "persistentvolume": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "full": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 343,
+          "compact": 0,
+          "groups": 9,
+          "types": {
+            "cluster": 9,
+            "node": 23,
+            "namespace": 52,
+            "deployment": 62,
+            "daemonset": 16,
+            "statefulset": 6,
+            "pod": 139,
+            "persistentvolumeclaim": 12,
+            "persistentvolume": 24
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      },
+      "after": {
+        "default": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 1,
+          "compact": 1,
+          "groups": 1,
+          "types": {
+            "cluster": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "partial": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 17,
+          "compact": 17,
+          "groups": 2,
+          "types": {
+            "cluster": 9,
+            "node": 3,
+            "namespace": 1,
+            "persistentvolumeclaim": 2,
+            "persistentvolume": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "full": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 343,
+          "compact": 343,
+          "groups": 9,
+          "types": {
+            "cluster": 9,
+            "node": 23,
+            "namespace": 52,
+            "deployment": 62,
+            "daemonset": 16,
+            "statefulset": 6,
+            "pod": 139,
+            "persistentvolumeclaim": 12,
+            "persistentvolume": 24
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      }
+    },
+    "wholeSceneWorldBounds": {
+      "before": {
+        "width": 94714,
+        "height": 3092.5
+      },
+      "after": {
+        "width": 72550,
+        "height": 1568
+      }
+    },
+    "globalFitPercent": {
+      "before": 2,
+      "after": 2
+    },
+    "interpretation": "Same viewport, layer, expansion and selected cluster. Focused partial scenes use each renderer explicit subset Fit (different resulting scale); no objects hidden for comparison."
+  },
+  "relationships": {
+    "roles": [
+      {
+        "type": "pod",
+        "one": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 4,
+          "compact": 4,
+          "groups": 0,
+          "types": {
+            "namespace": 1,
+            "replicaset": 1,
+            "service": 1,
+            "pod": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "two": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 25,
+          "compact": 25,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "namespace": 1,
+            "deployment": 3,
+            "statefulset": 1,
+            "replicaset": 5,
+            "pod": 9,
+            "service": 3,
+            "persistentvolumeclaim": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      },
+      {
+        "type": "node",
+        "one": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 10,
+          "compact": 10,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "pod": 8,
+            "node": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "two": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 36,
+          "compact": 36,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "pod": 8,
+            "namespace": 6,
+            "daemonset": 2,
+            "replicaset": 5,
+            "statefulset": 1,
+            "node": 3,
+            "service": 4,
+            "persistentvolumeclaim": 2,
+            "persistentvolume": 4
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      },
+      {
+        "type": "namespace",
+        "one": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 22,
+          "compact": 22,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "deployment": 3,
+            "statefulset": 1,
+            "replicaset": 5,
+            "pod": 6,
+            "service": 3,
+            "persistentvolumeclaim": 2,
+            "namespace": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "two": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 34,
+          "compact": 34,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "deployment": 3,
+            "statefulset": 1,
+            "replicaset": 5,
+            "pod": 6,
+            "service": 3,
+            "persistentvolumeclaim": 2,
+            "node": 3,
+            "namespace": 6,
+            "persistentvolume": 4
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      },
+      {
+        "type": "deployment",
+        "one": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 4,
+          "compact": 4,
+          "groups": 0,
+          "types": {
+            "namespace": 1,
+            "replicaset": 2,
+            "deployment": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "two": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 39,
+          "compact": 39,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "namespace": 1,
+            "daemonset": 2,
+            "deployment": 5,
+            "replicaset": 12,
+            "pod": 16,
+            "service": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      },
+      {
+        "type": "replicaset",
+        "one": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 3,
+          "compact": 3,
+          "groups": 0,
+          "types": {
+            "namespace": 1,
+            "deployment": 1,
+            "replicaset": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "two": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 22,
+          "compact": 22,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "namespace": 1,
+            "deployment": 3,
+            "statefulset": 1,
+            "replicaset": 5,
+            "pod": 6,
+            "service": 3,
+            "persistentvolumeclaim": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      },
+      {
+        "type": "service",
+        "one": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 4,
+          "compact": 4,
+          "groups": 0,
+          "types": {
+            "namespace": 1,
+            "pod": 2,
+            "service": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "two": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 27,
+          "compact": 27,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "node": 2,
+            "namespace": 1,
+            "deployment": 3,
+            "statefulset": 1,
+            "replicaset": 8,
+            "pod": 6,
+            "service": 3,
+            "persistentvolumeclaim": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      },
+      {
+        "type": "persistentvolumeclaim",
+        "one": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 4,
+          "compact": 4,
+          "groups": 0,
+          "types": {
+            "namespace": 1,
+            "pod": 1,
+            "persistentvolume": 1,
+            "persistentvolumeclaim": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "two": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 24,
+          "compact": 24,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "node": 1,
+            "namespace": 1,
+            "deployment": 3,
+            "statefulset": 1,
+            "replicaset": 5,
+            "pod": 6,
+            "persistentvolume": 1,
+            "service": 3,
+            "persistentvolumeclaim": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      },
+      {
+        "type": "persistentvolume",
+        "one": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 3,
+          "compact": 3,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "persistentvolumeclaim": 1,
+            "persistentvolume": 1
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        },
+        "two": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 16,
+          "compact": 16,
+          "groups": 0,
+          "types": {
+            "cluster": 1,
+            "node": 3,
+            "namespace": 6,
+            "pod": 1,
+            "persistentvolumeclaim": 1,
+            "persistentvolume": 4
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0
+        }
+      }
+    ],
+    "podScenario": {
+      "one": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 4,
+        "compact": 4,
+        "groups": 0,
+        "types": {
+          "namespace": 1,
+          "replicaset": 1,
+          "service": 1,
+          "pod": 1
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "two": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 25,
+        "compact": 25,
+        "groups": 0,
+        "types": {
+          "cluster": 1,
+          "namespace": 1,
+          "deployment": 3,
+          "statefulset": 1,
+          "replicaset": 5,
+          "pod": 9,
+          "service": 3,
+          "persistentvolumeclaim": 2
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "ownerOnly": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 5,
+        "compact": 5,
+        "groups": 0,
+        "types": {
+          "deployment": 1,
+          "replicaset": 1,
+          "pod": 3
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "identityInfo": true,
+      "restored": {
+        "selected": true,
+        "positions": true,
+        "expanded": true,
+        "zoom": true
+      },
+      "resume": {
+        "hops": 2,
+        "types": [
+          "owner"
+        ]
+      }
+    },
+    "semantics": "Undirected hop distance; arrows retain collected parent→child direction. Spec/UID validates existing edges only. No traffic or inferred reachability."
+  },
+  "regression": {
+    "problemNavigation": true,
+    "cardRollback": {
+      "hierarchyPaths": 0,
+      "hierarchyDetached": 0,
+      "rendered": 343,
+      "compact": 0,
+      "groups": 9,
+      "types": {
+        "cluster": 9,
+        "node": 23,
+        "namespace": 52,
+        "deployment": 62,
+        "daemonset": 16,
+        "statefulset": 6,
+        "pod": 139,
+        "persistentvolumeclaim": 12,
+        "persistentvolume": 24
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "compactRestore": {
+      "hierarchyPaths": 0,
+      "hierarchyDetached": 0,
+      "rendered": 343,
+      "compact": 343,
+      "groups": 9,
+      "types": {
+        "cluster": 9,
+        "node": 23,
+        "namespace": 52,
+        "deployment": 62,
+        "daemonset": 16,
+        "statefulset": 6,
+        "pod": 139,
+        "persistentvolumeclaim": 12,
+        "persistentvolume": 24
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0
+    },
+    "yamlLoadedAndActiveAfterBothToggles": true,
+    "hoverPreview": true,
+    "nodeResourcesAndRiskPanel": true,
+    "reanchor": true,
+    "liveNativeControls": {
+      "reanchor": true,
+      "nodeResourcesAndRiskPanel": true,
+      "before": {
+        "x": 7925.5,
+        "y": 34,
+        "k": 0.8
+      },
+      "zoom": {
+        "x": 10216.85098210781,
+        "y": -142.36836674663766,
+        "k": 1.0556063286183153
+      },
+      "drag": {
+        "x": 10166.85098210781,
+        "y": -122.36836674663766,
+        "k": 1.0556063286183153
+      }
+    },
+    "infrastructure": {
+      "infra-before": {
+        "hierarchyPaths": 847,
+        "hierarchyDetached": 0,
+        "rendered": 740,
+        "compact": 740,
+        "groups": 25,
+        "types": {
+          "switch": 1,
+          "switchport": 12,
+          "host": 3,
+          "device": 66,
+          "bridge": 98,
+          "vlan": 85,
+          "openvswitch": 1,
+          "ovsbridge": 1,
+          "internal": 1,
+          "libvirt": 183,
+          "tuntap": 277,
+          "ovsport": 10,
+          "dummy": 2
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "infra-after": {
+        "hierarchyPaths": 847,
+        "hierarchyDetached": 0,
+        "rendered": 740,
+        "compact": 740,
+        "groups": 25,
+        "types": {
+          "switch": 1,
+          "switchport": 12,
+          "host": 3,
+          "device": 66,
+          "bridge": 98,
+          "vlan": 85,
+          "openvswitch": 1,
+          "ovsbridge": 1,
+          "internal": 1,
+          "libvirt": 183,
+          "tuntap": 277,
+          "ovsport": 10,
+          "dummy": 2
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "infraEqual": {
+        "coords": true,
+        "paths": true,
+        "traffic": [
+          790,
+          790
+        ]
+      }
+    }
+  },
+  "tests": {
+    "beforePassing": 1199,
+    "afterPassing": 1210,
+    "existingFailures": 14,
+    "newFailures": 0,
+    "namesUnchanged": true,
+    "newFailureNames": [],
+    "existingFailureNames": [
+      [
+        "Infrastructure summary panel density",
+        "uses an infrastructure-only compact variant for the four KPI cards"
+      ],
+      [
+        "Infrastructure summary panel density",
+        "uses a three-column overview grid while preserving the per-host two-column grid"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps the cluster and node panels on canonical shared components"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps node information hierarchy and workload exploration compact"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "uses the shared operational hierarchy for cluster warning and error states"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "uses shared object status and canonical direct-child summaries on topology cards"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps stopped Mold clusters visible but suppresses their Kubernetes descendants"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps node accuracy rules on shared presentation contracts"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps the namespace panel on the cluster and node shared detail grammar"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps StatefulSet detail on shared long-value, resource and relationship grammar"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps all shared Kubernetes detail typography on the 11px semantic floor"
+      ],
+      [
+        "Every Netdive verdict exposes its criteria",
+        "audits every production operational summary, including the independent Cluster implementation"
+      ],
+      [
+        "Operational panel shared visual contract",
+        "builds event history with the same shared panel grammar as Kubernetes collection"
+      ],
+      [
+        "Operational panel shared visual contract",
+        "keeps the event table within the viewport beside the labeled navigation rail"
+      ]
+    ],
+    "typescript": "pass",
+    "productionBuild": "pass; two pre-existing webpack size warnings",
+    "addedTests": 11
+  },
+  "performance": [
+    {
+      "domain": "kubernetes",
+      "count": 6,
+      "countUnit": "Pods",
+      "version": "before",
+      "mode": "cards",
+      "samples": 1,
+      "medianLoadMs": 271.8,
+      "loadMs": [
+        271.8
+      ],
+      "audit": {
+        "rendered": 15,
+        "compact": 0,
+        "domElements": 726,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "9c097b61",
+        "dimensions": "aeb60da"
+      }
+    },
+    {
+      "domain": "kubernetes",
+      "count": 6,
+      "countUnit": "Pods",
+      "version": "after",
+      "mode": "cards",
+      "samples": 1,
+      "medianLoadMs": 268.8,
+      "loadMs": [
+        268.8
+      ],
+      "audit": {
+        "rendered": 15,
+        "compact": 0,
+        "domElements": 726,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "9c097b61",
+        "dimensions": "aeb60da"
+      }
+    },
+    {
+      "domain": "kubernetes",
+      "count": 6,
+      "countUnit": "Pods",
+      "version": "after",
+      "mode": "objects",
+      "samples": 1,
+      "medianLoadMs": 240.5,
+      "loadMs": [
+        240.5
+      ],
+      "audit": {
+        "rendered": 15,
+        "compact": 15,
+        "domElements": 546,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "9c097b61",
+        "dimensions": "f314254f"
+      }
+    },
+    {
+      "domain": "kubernetes",
+      "count": 30,
+      "countUnit": "Pods",
+      "version": "before",
+      "mode": "cards",
+      "samples": 3,
+      "medianLoadMs": 486.8,
+      "loadMs": [
+        518.9,
+        409.3,
+        486.8
+      ],
+      "audit": {
+        "rendered": 39,
+        "compact": 0,
+        "domElements": 1302,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "b65946a2",
+        "dimensions": "e42a9690"
+      },
+      "median100TransformsMs": {
+        "zoomMs": 106.45,
+        "panMs": 11.05
+      },
+      "transformSamples": 2
+    },
+    {
+      "domain": "kubernetes",
+      "count": 30,
+      "countUnit": "Pods",
+      "version": "after",
+      "mode": "cards",
+      "samples": 3,
+      "medianLoadMs": 574.7,
+      "loadMs": [
+        582,
+        458,
+        574.7
+      ],
+      "audit": {
+        "rendered": 39,
+        "compact": 0,
+        "domElements": 1302,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "b65946a2",
+        "dimensions": "e42a9690"
+      },
+      "median100TransformsMs": {
+        "zoomMs": 102.1,
+        "panMs": 10.7
+      },
+      "transformSamples": 2
+    },
+    {
+      "domain": "kubernetes",
+      "count": 30,
+      "countUnit": "Pods",
+      "version": "after",
+      "mode": "objects",
+      "samples": 3,
+      "medianLoadMs": 299.7,
+      "loadMs": [
+        329.5,
+        298.2,
+        299.7
+      ],
+      "audit": {
+        "rendered": 39,
+        "compact": 39,
+        "domElements": 1098,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "b65946a2",
+        "dimensions": "7996a065"
+      },
+      "median100TransformsMs": {
+        "zoomMs": 98.15,
+        "panMs": 11.0
+      },
+      "transformSamples": 2
+    },
+    {
+      "domain": "kubernetes",
+      "count": 100,
+      "countUnit": "Pods",
+      "version": "before",
+      "mode": "cards",
+      "samples": 3,
+      "medianLoadMs": 1503.7,
+      "loadMs": [
+        1503.7,
+        1349.3,
+        1512.4
+      ],
+      "audit": {
+        "rendered": 109,
+        "compact": 0,
+        "domElements": 2982,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "cb5f544b",
+        "dimensions": "74b64d1d"
+      },
+      "median100TransformsMs": {
+        "zoomMs": 111.2,
+        "panMs": 24.2
+      },
+      "transformSamples": 3
+    },
+    {
+      "domain": "kubernetes",
+      "count": 100,
+      "countUnit": "Pods",
+      "version": "after",
+      "mode": "cards",
+      "samples": 3,
+      "medianLoadMs": 1544.7,
+      "loadMs": [
+        1720,
+        1338.2,
+        1544.7
+      ],
+      "audit": {
+        "rendered": 109,
+        "compact": 0,
+        "domElements": 2982,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "cb5f544b",
+        "dimensions": "74b64d1d"
+      },
+      "median100TransformsMs": {
+        "zoomMs": 122.8,
+        "panMs": 24.75
+      },
+      "transformSamples": 2
+    },
+    {
+      "domain": "kubernetes",
+      "count": 100,
+      "countUnit": "Pods",
+      "version": "after",
+      "mode": "objects",
+      "samples": 3,
+      "medianLoadMs": 645.8,
+      "loadMs": [
+        674,
+        622.7,
+        645.8
+      ],
+      "audit": {
+        "rendered": 109,
+        "compact": 109,
+        "domElements": 2708,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "cb5f544b",
+        "dimensions": "b1508fb0"
+      },
+      "median100TransformsMs": {
+        "zoomMs": 117.4,
+        "panMs": 16.9
+      },
+      "transformSamples": 3
+    },
+    {
+      "domain": "infrastructure",
+      "count": 100,
+      "countUnit": "VMs",
+      "version": "before",
+      "mode": "objects",
+      "samples": 3,
+      "medianLoadMs": 3483.3,
+      "loadMs": [
+        3494.9,
+        3275.9,
+        3483.3
+      ],
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "median100TransformsMs": {
+        "zoomMs": 208.8,
+        "panMs": 33.3
+      },
+      "transformSamples": 1
+    },
+    {
+      "domain": "infrastructure",
+      "count": 100,
+      "countUnit": "VMs",
+      "version": "after",
+      "mode": "objects",
+      "samples": 3,
+      "medianLoadMs": 3576.6,
+      "loadMs": [
+        3576.6,
+        3447.8,
+        3598.6
+      ],
+      "audit": {
+        "rendered": 244,
+        "compact": 244,
+        "domElements": 6245,
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "dataHash": "53cd7129",
+        "dimensions": "81979bcd"
+      },
+      "median100TransformsMs": {
+        "zoomMs": 198.4,
+        "panMs": 33.4
+      },
+      "transformSamples": 1
+    }
+  ],
+  "matchingIdentityAudit": {
+    "nodes": 23,
+    "inventoryVMs": 0,
+    "detailRecords": 602,
+    "providerIDs": 23,
+    "systemUUIDs": 23,
+    "matches": 23
+  },
+  "dependencies": {
+    "d3-flextree": "2.1.2",
+    "d3-color": "3.1.1",
+    "changed": false
+  },
+  "unverified": [
+    "Actual Pod/container log stream (selected Pod has no collected container information)",
+    "EndpointSlice in collector/live data (collector absent; frontend contract unit-tested only)",
+    "StorageClass, Job/CronJob, Endpoints, ConfigMap/Secret/ServiceAccount, PV node-affinity live examples absent",
+    "OS CPU utilization and stable interactive frame-rate comparison",
+    "Wall entry, authentication and metrics/alarm roundtrip (not implemented)"
+  ],
+  "remaining": [
+    "Whole 8-cluster expanded topology still fits at 2%; use existing search, progressive expansion and scoped explorer",
+    "14 baseline tests remain; do not dismiss UI criteria/typography failures as stale tests",
+    "ClusterUID absent in current collector. Frontend scope guard cannot restore backend graph IDs overwritten by cloned cross-cluster UID",
+    "Existing Node detail creation-time field can render [object Object]; last-successful collection timestamp also needs normalization",
+    "30-Pod card fallback median 486.8→574.7ms (+18.1%) with overlapping sample ranges; synchronous renderTree unchanged, cause not established. Track rather than asserting zero regression.",
+    "No change to canonical full-tree visibility: Service/ReplicaSet and non-controller Pods stay under existing full-view policy but remain canonical and discoverable in explorer."
+  ]
+}

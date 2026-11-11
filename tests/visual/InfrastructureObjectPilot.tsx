@@ -15,6 +15,7 @@ import '../../src/index.css'
 import '../../src/antd-netdive.css'
 
 const config = new Config(), noop = () => undefined
+const kubernetes = new URLSearchParams(location.search).get('domain') === 'kubernetes'
 const objectView: InfrastructureNodeView = new URLSearchParams(location.search).get('nodes') === 'all' ? 'objects' : 'objects-pilot'
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -35,7 +36,48 @@ for (const name of ['renderTree', 'renderNodeContents']) {
     }
 }
 
+function populateKubernetes(graph: any, count: number) {
+    const add = (id: string, type: string, parent?: Node, fields: any = {}) => {
+        const node = graph.addNode(id, ['kubernetes'], { Name: id, Manager: 'k8s', Type: type, ClusterName: 'fixture-cluster',
+            K8s: { UID: id + '-uid', Namespace: ['cluster', 'node', 'persistentvolume', 'storageclass'].includes(type) ? '' : 'app', ...fields } },
+            (node: Node) => config.nodeAttrs(node).weight)
+        graph.setParent(node, parent || graph.root)
+        if (parent) graph.recordConnectionRelation(`member-${id}`, parent, node, { RelationType: 'ownership' })
+        return node as Node
+    }
+    const cluster = add('fixture-cluster', 'cluster', undefined, { CollectionStatus: 'active' })
+    const nodes = [add('node-0', 'node', cluster, { Extra: { Status: { Conditions: [{ Type: 'Ready', Status: 'True' }] } } }),
+        add('node-1', 'node', cluster, { Extra: { Status: { Conditions: [{ Type: 'Ready', Status: 'True' }] } } })]
+    const ns = add('app', 'namespace', cluster, { Status: 'Active' })
+    const deployment = add('api', 'deployment', ns, { Extra: { Spec: { Replicas: Math.ceil(count / 3) }, Status: { ReadyReplicas: Math.ceil(count / 3), AvailableReplicas: Math.ceil(count / 3) } } })
+    const rs = add('api-rs', 'replicaset', ns, { OwnerReferences: [{ kind: 'Deployment', uid: deployment.data.K8s.UID, controller: true }] })
+    graph.recordConnectionRelation('deployment-rs', deployment, rs, { RelationType: 'deployment' })
+    const daemon = add('agent', 'daemonset', ns, { Extra: { Status: { DesiredNumberScheduled: Math.ceil(count / 3), NumberReady: Math.ceil(count / 3) } } })
+    const stateful = add('database', 'statefulset', ns, { Extra: { Spec: { Replicas: Math.floor(count / 3) }, Status: { ReadyReplicas: Math.floor(count / 3) } } })
+    const pvc = add('data', 'persistentvolumeclaim', ns, { Status: 'Bound', VolumeName: 'volume' })
+    const pv = add('volume', 'persistentvolume', pvc, { Status: 'Bound', Extra: { Spec: { ClaimRef: { Name: 'data', Namespace: 'app', UID: pvc.data.K8s.UID } } } })
+    graph.forgetConnectionRelation('member-volume')
+    graph.recordConnectionRelation('member-volume', cluster, pv, { RelationType: 'ownership' })
+    graph.recordConnectionRelation('binding', pvc, pv, { RelationType: 'persistentvolumeclaim' })
+    const service = add('service', 'service', ns, { Extra: { Spec: { Selector: { app: 'api' } } } })
+    for (let i = 0; i < count; i++) {
+        const index = i % 3, controller = [deployment, daemon, stateful][index], owner = index === 0 ? rs : controller
+        const pod = add(`pod-${i}`, 'pod', controller, { Status: 'Running', Node: nodes[i % 2].data.Name, Labels: { app: index === 0 ? 'api' : 'other' },
+            OwnerReferences: [{ kind: owner.data.Type, uid: owner.data.K8s.UID, controller: true }],
+            Extra: { Spec: { NodeName: nodes[i % 2].data.Name, Containers: [{ Name: 'app' }], Volumes: [{ PersistentVolumeClaim: { ClaimName: 'data' } }] },
+                Status: { Phase: 'Running', ContainerStatuses: [{ Name: 'app', Ready: true, State: { Running: {} } }] } } })
+        graph.forgetConnectionRelation(`member-${pod.id}`)
+        graph.recordConnectionRelation(`namespace-${pod.id}`, ns, pod, { RelationType: 'ownership' })
+        graph.recordConnectionRelation(`owner-${pod.id}`, owner, pod, { RelationType: owner.data.Type })
+        graph.recordConnectionRelation(`schedule-${pod.id}`, nodes[i % 2], pod, { RelationType: 'node' })
+        graph.recordConnectionRelation(`claim-${pod.id}`, pod, pvc, { RelationType: 'pod' })
+        if (index === 0) graph.recordConnectionRelation(`select-${pod.id}`, service, pod, { RelationType: 'service' })
+    }
+    graph.activeNodeTag('kubernetes'); graph.completeTopologySync(); graph.expandAllNodes(); graph.invalidated = true; graph.renderTree()
+}
+
 function populate(graph: any, count: number) {
+    if (kubernetes) return populateKubernetes(graph, count)
     const add = (id: string, type: string, weight: number, parent?: Node) => {
         const node = graph.addNode(id, ['infrastructure'], { Name: id, Type: type, State: 'UP', CPUPercent: 23, MemoryPercent: 46 }, weight)
         graph.setParent(node, parent || graph.root)
@@ -120,7 +162,7 @@ function Preview() {
             if (!path.getAttribute('d') || !onEdge(link.source.id, path.getPointAtLength(0))
                 || !onEdge(link.target.id, path.getPointAtLength(path.getTotalLength()))) detached++
         })
-        return { rendered: nodes.length, compact: document.querySelectorAll('.infrastructure-object-node').length,
+        return { rendered: nodes.length, compact: document.querySelectorAll('.infrastructure-object-node, .kubernetes-object-node').length,
             domElements: document.querySelectorAll('.object-pilot-topology *').length, overlaps, detached, contentMismatch,
             dataHash: dataHash(), dimensions: hash(nodes.map(n => [n.data.id, g.topologyLayoutCardWidth(n), g.topologyLayoutCardHeight(n)]).sort()) }
     }
@@ -171,7 +213,7 @@ function Preview() {
                     })
                     await measure(mode, count, round, 'render', async () => {
                         for (let i = 0; i < 3; i++) {
-                            g.nodes.get('vm-000').data.CPUPercent = 24 + i
+                            g.nodes.get(kubernetes ? 'pod-0' : 'vm-000').data.CPUPercent = 24 + i
                             g.refreshResourceCards(); await pause(40); await g.reactRoots.whenIdle(); await frame()
                         }
                     })
@@ -193,7 +235,8 @@ function Preview() {
             <Button disabled={busy} onClick={() => ref.current?.zoomFit()}>화면 맞춤</Button>
             <span role="status">{status}</span><span data-selection={selected}>선택: {selected || '없음'}</span></Space>
         <Topology key={epoch} ref={ref} className="object-pilot-topology" resourceDataEnabled={false}
-            infrastructureVMLayout="compact" infrastructureNodeView={view} groupSize={6}
+            infrastructureVMLayout="compact" infrastructureNodeView={view} kubernetesNodeView={view === 'cards' ? 'cards' : 'objects'}
+            nodeVisible={node => !kubernetes || !['replicaset', 'service'].includes(String(node.data.Type))} groupSize={6}
             sortNodesFnc={(a, b) => a.id.localeCompare(b.id)} onClick={noop}
             nodeAttrs={node => config.nodeAttrs(node)} linkAttrs={link => config.linkAttrs(link)}
             defaultNodeTag={() => 'infrastructure'} defaultLinkTagMode={() => LinkTagState.Visible}

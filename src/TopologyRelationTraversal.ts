@@ -1,5 +1,7 @@
 /** Semantic graph traversal. No screen coordinates, display parents, name/IP matching or traffic inference. */
-import { verifiedDummyBridge, infrastructureRelation, InfrastructureRelationType } from './InfrastructureRelations'
+import { verifiedDummyBridge } from './InfrastructureRelations'
+import { relationshipRelation, RelationshipRelationType } from './TopologyRelations'
+import { kubernetesRelationNode, kubernetesObjectIdentity } from './KubernetesRelations'
 export type ConnectionScope = 'direct' | 'all'
 export interface RelationNode { id: string; data: any }
 export interface RelationEdge { id: string; source: RelationNode; target: RelationNode; data: any }
@@ -62,7 +64,16 @@ export function connectionRelationKind(edge: RelationEdge): Kind {
 export class TopologyRelationGraph {
     private adjacent = new Map<string, RelationEdge[]>()
     private tiers = new Map<string, number | undefined>()
+    private ambiguousKubernetesIDs = new Set<string>()
     constructor(private nodes: Map<string, RelationNode>, edges: Iterable<RelationEdge>) {
+        const identities = new Map<string, string>()
+        for (const node of nodes.values()) {
+            if (!kubernetesRelationNode(node)) continue
+            const key = kubernetesObjectIdentity(node).key, previous = identities.get(key)
+            if (!key) continue
+            if (previous) { this.ambiguousKubernetesIDs.add(previous); this.ambiguousKubernetesIDs.add(node.id) }
+            identities.set(key, node.id)
+        }
         for (const edge of edges) {
             if (!nodes.has(edge.source.id) || !nodes.has(edge.target.id) || edge.source.id === edge.target.id) continue
             if ([edge.source, edge.target].some(node => node.id === 'root' || node.data?.IsTopologyGroup)) continue
@@ -86,7 +97,7 @@ export class TopologyRelationGraph {
     /** Explicit undirected hop distance over verified Infrastructure relations.
      * Edge direction/evidence remains on the original edge. Display parents and
      * interface measurements never create reachability. Filters apply at each hop. */
-    neighborhood(seed: string, hops: number, types: Set<InfrastructureRelationType>, limit = 200, now = Date.now()): RelationshipNeighborhood {
+    neighborhood(seed: string, hops: number, types: Set<RelationshipRelationType>, limit = 200, now = Date.now(), domain: 'infrastructure' | 'kubernetes' = 'infrastructure'): RelationshipNeighborhood {
         const distances = new Map<string, number>(), links = new Map<string, RelationEdge>(), unknown = new Set<string>()
         const queue = this.nodes.has(seed) ? [seed] : []
         if (queue.length) distances.set(seed, 0)
@@ -96,9 +107,9 @@ export class TopologyRelationGraph {
             for (const edge of this.adjacent.get(id) || []) {
                 if (++examined > 20000) { truncated = true; break }
                 if (!active(edge, now)) continue
-                // Kubernetes entry is phase four, not an unclassified Infra edge.
-                if (kube(edge.source) || kube(edge.target)) continue
-                const info = infrastructureRelation(edge)
+                if ([edge.source, edge.target].some(node => kubernetesRelationNode(node) !== (domain === 'kubernetes'))) continue
+                if (domain === 'kubernetes' && [edge.source.id, edge.target.id].some(id => this.ambiguousKubernetesIDs.has(id))) { unknown.add(edge.id); continue }
+                const info = relationshipRelation(edge)
                 if (!info) { unknown.add(edge.id); continue }
                 if (!types.has(info.type)) continue
                 const next = edge.source.id === id ? edge.target.id : edge.source.id

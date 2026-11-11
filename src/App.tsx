@@ -335,6 +335,7 @@ const saveTopologyDisplayOptions = (options: TopologyDisplayOptions) => {
 }
 
 interface State {
+  kubernetesObjectNodes: boolean
   infrastructureObjectNodes: boolean
   infrastructureVMLayout: InfrastructureVMLayoutMode
   infrastructureVMLayoutResult?: { wrappedVMs: number; rowCount: number; reason: string }
@@ -625,6 +626,7 @@ class App extends React.Component<Props, State> {
     super(props)
 
     this.state = {
+      kubernetesObjectNodes: false,
       infrastructureObjectNodes: false,
       infrastructureVMLayout: 'compact',
       isContextMenuOn: "none",
@@ -4138,6 +4140,12 @@ class App extends React.Component<Props, State> {
             aria-checked={connectionState === LinkTagState.EventBased ? 'mixed' : connectionState === LinkTagState.Visible}
             onChange={() => this.cycleConnectionDisplay()}>연결 표시</AntCheckbox>
         </Tooltip>
+        {this.isKubernetesLayerActive() && <React.Fragment>
+          <AntCheckbox checked={this.state.kubernetesObjectNodes}
+            onChange={event => this.setState({ kubernetesObjectNodes: event.target.checked })}>간결한 객체 노드</AntCheckbox>
+          <AntButton size="small" icon={<NodeIndexOutlined />} disabled={!this.relationshipAnchorID()}
+            onClick={() => this.tc?.openRelationshipExplorer(this.relationshipAnchorID(), true)}>주변 관계 탐색</AntButton>
+        </React.Fragment>}
         {!this.isKubernetesLayerActive() && <React.Fragment>
           <AntCheckbox checked={this.state.infrastructureObjectNodes}
             onChange={event => this.setState({ infrastructureObjectNodes: event.target.checked })}>간결한 객체 노드</AntCheckbox>
@@ -6268,6 +6276,7 @@ class App extends React.Component<Props, State> {
               moldNetworkFocusID={this.isKubernetesLayerActive() ? undefined : this.state.moldNetworkFocusID}
               infrastructureVMLayout={this.isKubernetesLayerActive() ? 'linear' : this.state.infrastructureVMLayout}
               infrastructureNodeView={this.state.infrastructureObjectNodes ? 'objects' : 'cards'}
+              kubernetesNodeView={this.state.kubernetesObjectNodes ? 'objects' : 'cards'}
               onInfrastructureVMLayoutResult={infrastructureVMLayoutResult => this.setState({ infrastructureVMLayoutResult })}
               resourceSession={this.props.session}
               resourceDataEnabled={!this.state.isTimetravelOpen && !this.state.timeContext}

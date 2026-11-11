@@ -49,6 +49,7 @@ export const TOPOLOGY_CARD_SIZES = {
 }
 const kinds: Record<string, string> = {
     cluster: '쿠버네티스 클러스터', node: '쿠버네티스 노드', namespace: '네임스페이스',
+    replicaset: 'ReplicaSet', replicationcontroller: 'ReplicationController', endpoints: 'Endpoints', endpointslice: 'EndpointSlice',
     deployment: 'Deployment', statefulset: 'StatefulSet', daemonset: 'DaemonSet',
     job: 'Job', cronjob: 'CronJob', pod: '파드', container: '컨테이너', service: '서비스',
     persistentvolumeclaim: 'PVC', persistentvolume: 'PV', storageclass: 'StorageClass',

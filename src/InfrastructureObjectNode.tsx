@@ -17,7 +17,7 @@ export const infrastructureObjectNodeEnabled = (node: Node, group: boolean, view
     && (view === 'objects' || (view === 'objects-pilot' && !group && !node.data?.IsTopologyGroup
         && pilotTypes.has(String(node.data?.Type || '').toLowerCase())))
 
-type Identity = Pick<TopologyNodePresentation, 'name' | 'kind' | 'status'>
+type Identity = Pick<TopologyNodePresentation, 'name' | 'kind' | 'status'> & { context?: string }
     & Partial<Pick<TopologyNodePresentation, 'group' | 'children' | 'expanded' | 'fullyExpanded' | 'lldpDiscoveryCount'>>
 
 /** A group has no independently collected health. Reuse the existing direct-child
@@ -32,20 +32,20 @@ export const infrastructureObjectNodeStatus = (model: Identity): TopologyNodePre
 }
 
 /** Only the canvas identity changes; the full model remains available to the preview. */
-export const InfrastructureObjectNode = React.memo(({ model, icon, iconClass, href }: {
-    model: Identity; icon: string; iconClass?: string; href?: string
+export const InfrastructureObjectNode = React.memo(({ model, icon, iconClass, href, domain = 'infrastructure' }: {
+    model: Identity; icon: string; iconClass?: string; href?: string; domain?: 'infrastructure' | 'kubernetes'
 }) => {
     const size = infrastructureObjectNodeSize(!!model.group), status = infrastructureObjectNodeStatus(model)
     const expansion = model.fullyExpanded ? '전체 펼침' : model.expanded ? '일부 펼침' : '접힘'
     return <foreignObject className="topology-object-foreign" x={-size.width / 2} y={-size.height / 2} {...size}>
-    <article className={`infrastructure-object-node ${model.group ? 'is-group' : ''}`}
-        aria-label={`${model.kind}: ${model.name} · ${status.label}`}>
+    <article className={`topology-object-node ${domain === 'kubernetes' ? 'kubernetes-object-node' : 'infrastructure-object-node'} ${model.group ? 'is-group' : ''}`}
+        aria-label={`${model.kind}: ${model.name}${model.context ? ` · ${model.context}` : ''} · ${status.label}`}>
         <div className="infrastructure-object-node__identity" title={model.name}>
             <TopologyTypeIcon icon={icon} iconClass={iconClass} href={href} />
             <strong>{model.name}</strong>
         </div>
         <div className="infrastructure-object-node__meta">
-            <span className="infrastructure-object-node__kind" title={model.kind}>{model.kind}</span>
+            <span className="infrastructure-object-node__kind" title={[model.kind, model.context].filter(Boolean).join(' · ')}>{[model.kind, model.context].filter(Boolean).join(' · ')}</span>
             <TopologyObjectStatusBadge status={status} />
         </div>
         {model.group && <div className="infrastructure-object-node__group" aria-label={`직접 하위 ${model.children?.total || 0}개 · ${expansion}`}>
@@ -54,3 +54,6 @@ export const InfrastructureObjectNode = React.memo(({ model, icon, iconClass, hr
     </article>
 </foreignObject>
 })
+
+/** Shared compact renderer; the legacy export remains supported. */
+export const TopologyObjectNode = InfrastructureObjectNode

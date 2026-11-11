@@ -1,3 +1,4 @@
+import { isKubernetesTopologyData } from '../src/KubernetesInfrastructureEvidence'
 import { strict as assert } from 'assert'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -13,10 +14,10 @@ const declarations = ast.statements.filter(ts.isVariableStatement).filter(statem
     .map(s => s.getText(ast).replace(/^export /, '')).join('\n')
 const topology = ts.createSourceFile('Topology.tsx', fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const component = topology.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
-const names = ['usesInfrastructureObjectNode', 'topologyLayoutCardWidth', 'topologyLayoutCardHeight', 'componentDidUpdate', 'expandAllNodes']
+const names = ['usesInfrastructureObjectNode', 'usesCompactObjectNode', 'topologyLayoutCardWidth', 'topologyLayoutCardHeight', 'componentDidUpdate', 'expandAllNodes']
 const methods = component.members.filter(m => m.name && names.includes(m.name.getText(topology))).map(m => m.getText(topology)).join('\n')
 function graph() {
-    const context: any = { topologyCardDimensions, WrapperType: { Group: 3, Hidden: 2 } }
+    const context: any = { isKubernetesTopologyData, topologyCardDimensions, WrapperType: { Group: 3, Hidden: 2 } }
     vm.createContext(context)
     vm.runInContext(ts.transpile(`${declarations}\nclass Graph { ${methods} }; this.Graph = Graph; this.status = infrastructureObjectNodeStatus`, { target: ts.ScriptTarget.ES2018 }), context)
     const result = new context.Graph()
@@ -30,6 +31,22 @@ const node = (type: string, extra: any = {}, group = false): any => ({ data: { i
     wrapped: { id: type, data: { Type: type, Name: type, ...extra }, children: [], state: { expanded: false, selected: false } } } })
 
 describe('Infrastructure object pilot boundaries and geometry', () => {
+    it('shares the compact renderer footprint with Kubernetes only in its explicit mode', () => {
+        const g = graph(); g.nodeTagActive = 'kubernetes'; g.props.kubernetesNodeView = 'objects'
+        for (const type of ['cluster', 'node', 'namespace', 'deployment', 'replicaset', 'pod', 'service', 'endpointslice', 'persistentvolumeclaim', 'persistentvolume']) {
+            for (const group of [false, true]) {
+                const n = node(type, { Manager: 'k8s' }, group)
+                assert.equal(g.usesCompactObjectNode(n), true)
+                assert.equal(g.topologyLayoutCardWidth(n), 360)
+                assert.equal(g.topologyLayoutCardHeight(n), group ? 144 : 112)
+                n.data.wrapped.state.selected = true
+                assert.equal(g.topologyLayoutCardWidth(n), 360)
+            }
+        }
+        g.props.kubernetesNodeView = 'cards'
+        assert.equal(g.usesCompactObjectNode(node('pod', { Manager: 'k8s' })), false)
+        g.relationshipExplorer = {}; assert.equal(g.usesCompactObjectNode(node('pod', { Manager: 'k8s' })), true)
+    })
     it('anchors whole-scene object expansion to the selected resource without changing cards or Kubernetes', () => {
         const g = graph(), host = node('host'), selected = node('libvirt')
         selected.data.wrapped.state.selected = true

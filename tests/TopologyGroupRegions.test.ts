@@ -176,7 +176,8 @@ describe('Infrastructure host rectangles', () => {
         }
         assert.equal(JSON.stringify(nodes), before)
         const cluster = nodes.map(n => n.type === 'host' ? { ...n, type: 'cluster' } : n)
-        assert.equal(topologyGroupRegions(cluster, true, true)[0].path, topologyGroupRegions(cluster, true)[0].path)
+        assert.equal(topologyGroupRegions(cluster, true, true)[0].path, frame.path)
+        assert.notEqual(topologyGroupRegions(cluster, true)[0].path, frame.path)
     })
     it('encloses every row, NIC, badge and group backplate in a gently varying rounded host outline', () => {
         const nodes = [node('root', undefined, { visible: false }),
