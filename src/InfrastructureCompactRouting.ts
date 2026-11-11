@@ -251,32 +251,91 @@ export function routeCompactEdges(cards: RoutingCard[], edges: RoutingEdge[], tr
     const xs = new Set<number>(), ys = new Set<number>(trackYs)
     obstacles.forEach(card => { const box = rect(card, clearance)
         xs.add(box.left); xs.add(box.right); ys.add(box.top); ys.add(box.bottom) })
-    regions.forEach(region => { const box = rect(region, 8)
-        xs.add(box.left); xs.add(box.right); ys.add(box.top); ys.add(box.bottom) })
     ports.forEach(port => { xs.add(port.exit.x); ys.add(port.exit.y) })
     if (!xs.size || !ys.size) return undefined
+    const bounds = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
+    regions.forEach(region => { const box = rect(region, 8)
+        // Distant ownership units remain obstacles below, but need not add
+        // coordinates to a local corridor's Cartesian product.
+        if (box.right < bounds.left || box.left > bounds.right || box.bottom < bounds.top || box.top > bounds.bottom) return
+        xs.add(box.left); xs.add(box.right); ys.add(box.top); ys.add(box.bottom) })
     xs.add(Math.min(...xs) - 48); xs.add(Math.max(...xs) + 48)
     ys.add(Math.min(...ys) - 48); ys.add(Math.max(...ys) + 48)
     const x = Array.from(xs).sort((a, b) => a - b), y = Array.from(ys).sort((a, b) => a - b), cols = x.length
     // Keep a pathological expanded graph from monopolizing the UI thread.
-    if (cols * y.length > 50000) return undefined
+    if (cols * y.length > 50000) {
+        // Keep the same grid budget. An expanded scene can exceed it solely
+        // through unrelated lanes and hundreds of fan-out ports. Route bounded
+        // corridors individually, then validate against the COMPLETE scene.
+        const routed = new Map<string, CompactRoute>()
+        for (const edge of edges.slice().sort((a, b) => a.id.localeCompare(b.id))) {
+            const source = byID.get(edge.sourceID), target = byID.get(edge.targetID)
+            if (!source || !target) return undefined
+            const a = rect(source, 112), b = rect(target, 112)
+            const local = new Map(cards.filter(card => {
+                const box = rect(card)
+                return box.right >= Math.min(a.left, b.left) && box.left <= Math.max(a.right, b.right)
+                    && box.bottom >= Math.min(a.top, b.top) && box.top <= Math.max(a.bottom, b.bottom)
+            }).map(card => [card.id, card]))
+            let accepted: CompactRoute | undefined
+            for (let attempt = 0; attempt < 3; attempt++) {
+                // A single corridor that still exceeds the budget fails safely.
+                if (edges.length === 1 && local.size === cards.length) break
+                const route = routeCompactEdges(Array.from(local.values()), [edge], trackYs, regions, options)?.get(edge.id)
+                if (!route) break
+                const blockers = cards.filter(card => !local.has(card.id)
+                    && route.points.slice(1).some((point, i) => segmentHitsCard(route.points[i], point, card, clearance)))
+                if (!blockers.length && !routeCardHits(edge, route.points, obstacles)) { accepted = route; break }
+                blockers.forEach(card => local.set(card.id, card))
+            }
+            if (!accepted) return undefined
+            routed.set(edge.id, accepted)
+        }
+        return routed
+    }
     const xIndex = new Map(x.map((v, i) => [v, i])), yIndex = new Map(y.map((v, i) => [v, i]))
     const padded = obstacles.map(card => rect(card, clearance))
     const regionBoxes = regions.map(region => ({ id: region.id, box: rect(region, 8) }))
     const crossesBox = (a: RoutePoint, b: RoutePoint, box: ReturnType<typeof rect>) => Math.abs(a.y - b.y) < EPS
         ? a.y > box.top + EPS && a.y < box.bottom - EPS && Math.max(a.x, b.x) > box.left + EPS && Math.min(a.x, b.x) < box.right - EPS
         : a.x > box.left + EPS && a.x < box.right - EPS && Math.max(a.y, b.y) > box.top + EPS && Math.min(a.y, b.y) < box.bottom - EPS
-    const clear = (a: RoutePoint, b: RoutePoint) => !padded.some(box => crossesBox(a, b, box))
     const points: RoutePoint[] = []
     for (const yy of y) for (const xx of x) points.push({ x: xx, y: yy })
+    // Index each adjacent grid arc once. Scanning every card/ownership region
+    // for every neighbor rebuilt the same obstacle tests millions of times.
+    const blocked = new Uint8Array(points.length * 2)
+    const blockedRegions = new Map<number, string[]>()
+    const visit = (box: ReturnType<typeof rect>, mark: (arc: number) => void) => {
+        const horizontal = x.slice(0, -1).map((xx, col) => col)
+            .filter(col => x[col + 1] > box.left + EPS && x[col] < box.right - EPS)
+        const vertical = y.slice(0, -1).map((yy, row) => row)
+            .filter(row => y[row + 1] > box.top + EPS && y[row] < box.bottom - EPS)
+        y.forEach((yy, row) => {
+            if (yy > box.top + EPS && yy < box.bottom - EPS)
+                horizontal.forEach(col => mark((row * cols + col) * 2))
+        })
+        x.forEach((xx, col) => {
+            if (xx > box.left + EPS && xx < box.right - EPS) vertical.forEach(row => {
+                const index = row * cols + col
+                if (crossesBox(points[index], points[index + cols], box)) mark(index * 2 + 1)
+            })
+        })
+    }
+    padded.forEach(box => visit(box, arc => { blocked[arc] = 1 }))
+    regionBoxes.forEach(region => visit(region.box, arc => {
+        if (blocked[arc]) return
+        const ids = blockedRegions.get(arc) || []
+        ids.push(region.id); blockedRegions.set(arc, ids)
+    }))
     const neighbors = points.map((point, index) => {
         const result: Array<{ id: number; direction: number; length: number; usageIndex: number; blockedRegions: string[] }> = []
         const col = index % cols, row = Math.floor(index / cols)
         for (const id of [col > 0 ? index - 1 : -1, col + 1 < cols ? index + 1 : -1,
             row > 0 ? index - cols : -1, row + 1 < y.length ? index + cols : -1]) {
-            if (id >= 0 && clear(point, points[id])) result.push({ id, direction: Math.abs(id - index) === 1 ? 0 : 1,
+            const arc = Math.min(index, id) * 2 + (Math.abs(id - index) === 1 ? 0 : 1)
+            if (id >= 0 && !blocked[arc]) result.push({ id, direction: Math.abs(id - index) === 1 ? 0 : 1,
                 length: distance(point, points[id]), usageIndex: Math.min(index, id) * 2 + (Math.abs(id - index) === 1 ? 0 : 1),
-                blockedRegions: regionBoxes.filter(region => crossesBox(point, points[id], region.box)).map(region => region.id) })
+                blockedRegions: blockedRegions.get(arc) || [] })
         }
         return result
     })
@@ -297,13 +356,17 @@ export function routeCompactEdges(cards: RoutingCard[], edges: RoutingEdge[], tr
         const end = yIndex.get(endPort.exit.y)! * cols + xIndex.get(endPort.exit.x)!
         const costs = new Float64Array(points.length * 2).fill(Infinity), previous = new Int32Array(costs.length).fill(-1)
         const heap = new MinHeap()
+        // Manhattan distance is a consistent lower bound: every grid arc
+        // costs at least its length, with nonnegative bend/congestion costs.
+        // Search toward this endpoint instead of flooding the whole scene.
+        const heuristic = (node: number) => distance(points[node], points[end])
         costs[start * 2] = costs[start * 2 + 1] = 0
-        heap.push(start * 2, 0); heap.push(start * 2 + 1, 0)
+        heap.push(start * 2, heuristic(start)); heap.push(start * 2 + 1, heuristic(start))
         let final = -1
         while (heap.size) {
-            const state = heap.pop(), currentCost = heap.cost
-            if (currentCost !== costs[state]) continue
+            const state = heap.pop(), priority = heap.cost, currentCost = costs[state]
             const node = Math.floor(state / 2), direction = state % 2
+            if (priority !== currentCost + heuristic(node)) continue
             if (node === end) { final = state; break }
             for (const neighbor of neighbors[node]) {
                 if (neighbor.blockedRegions.length && neighbor.blockedRegions.some(id => !allowedRegions.has(id))) continue
@@ -311,7 +374,7 @@ export function routeCompactEdges(cards: RoutingCard[], edges: RoutingEdge[], tr
                 const cost = currentCost + neighbor.length * (1 + usage[neighbor.usageIndex] * 0.35)
                     + (direction === neighbor.direction ? 0 : 60)
                 if (cost >= costs[next]) continue
-                costs[next] = cost; previous[next] = state; heap.push(next, cost)
+                costs[next] = cost; previous[next] = state; heap.push(next, cost + heuristic(neighbor.id))
             }
         }
         if (final < 0) return undefined

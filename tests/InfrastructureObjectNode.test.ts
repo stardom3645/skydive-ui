@@ -13,7 +13,7 @@ const declarations = ast.statements.filter(ts.isVariableStatement).filter(statem
     .map(s => s.getText(ast).replace(/^export /, '')).join('\n')
 const topology = ts.createSourceFile('Topology.tsx', fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const component = topology.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
-const names = ['usesInfrastructureObjectNode', 'topologyLayoutCardWidth', 'topologyLayoutCardHeight', 'componentDidUpdate']
+const names = ['usesInfrastructureObjectNode', 'topologyLayoutCardWidth', 'topologyLayoutCardHeight', 'componentDidUpdate', 'expandAllNodes']
 const methods = component.members.filter(m => m.name && names.includes(m.name.getText(topology))).map(m => m.getText(topology)).join('\n')
 function graph() {
     const context: any = { topologyCardDimensions, WrapperType: { Group: 3, Hidden: 2 } }
@@ -30,6 +30,23 @@ const node = (type: string, extra: any = {}, group = false): any => ({ data: { i
     wrapped: { id: type, data: { Type: type, Name: type, ...extra }, children: [], state: { expanded: false, selected: false } } } })
 
 describe('Infrastructure object pilot boundaries and geometry', () => {
+    it('anchors whole-scene object expansion to the selected resource without changing cards or Kubernetes', () => {
+        const g = graph(), host = node('host'), selected = node('libvirt')
+        selected.data.wrapped.state.selected = true
+        host.x = 400; selected.x = 5000
+        const captured: string[] = []
+        Object.assign(g, { d3nodes: new Map([['host', host], ['libvirt', selected]]),
+            root: { state: {}, children: [host.data.wrapped, selected.data.wrapped] }, groupStates: new Map(),
+            svg: { node: () => ({ __zoom: { x: 0, y: 0, k: .55 } }) }, viewSize: () => ({ width: 1200, height: 700 }),
+            isHostSubtreeRoot: (n: any) => n === host,
+            captureGroupViewport: (id: string) => captured.push(id), normalizeTree() {}, resetCacheAndRenderTree() {}, fitAfterBranchChange() {} })
+        g.props.infrastructureNodeView = 'objects'; g.expandAllNodes()
+        assert.deepEqual(captured, ['libvirt'])
+        assert.equal(host.data.wrapped.state.expanded, true)
+        g.props.infrastructureNodeView = 'cards'; g.expandAllNodes()
+        g.props.infrastructureNodeView = 'objects'; g.nodeTagActive = 'kubernetes'; g.expandAllNodes()
+        assert.deepEqual(captured, ['libvirt'])
+    })
     it('labels a vNIC by its resource type even when it inherits its VM layout weight', () => {
         for (const weight of [7060, 7070, 7080]) {
             const nic = node('tuntap').data.wrapped
@@ -84,6 +101,7 @@ describe('Infrastructure object pilot boundaries and geometry', () => {
         assert.strictEqual(g.groups, groups); assert.equal(g.nodes.get('host').state.selected, true)
         assert.equal(g.infrastructureCompactPlan, undefined); assert.equal(g.infrastructureCompactKey, '')
         assert.equal(g.infrastructureCompactVMKey, ''); assert.equal(g.infrastructureSceneLayout, undefined)
+        assert.equal(g.infrastructurePresentationChangePending, true, 'carry instant geometry commit through the worker resume')
         g.componentDidUpdate({ ...g.props })
         assert.equal(layouts, 1); assert.equal(dismissed, 1)
     })

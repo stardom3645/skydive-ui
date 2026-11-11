@@ -13,12 +13,18 @@ const owner = (uid: string, Kind: string) => ({ UID: uid, Kind, Controller: true
 const name = (node: any) => node.data.Name
 const fallback = () => ({ kind: 'unknown', label: 'Unknown' })
 const count = (deployment: any, nodes: any[]) => topologyNodePresentation(deployment, { name: deployment.id, allNodes: nodes }).metrics.find(metric => metric.key === 'pods')!.value
+const assertUnknownCount = (deployment: any, nodes: any[]) => {
+    const metric = topologyNodePresentation(deployment, { name: deployment.id, allNodes: nodes }).metrics.find(metric => metric.key === 'pods')!
+    assert.equal(metric.value, '-')
+    assert.ok(metric.description?.includes('파드 소유 관계를 확인하지 못해'))
+    assert.equal(kubernetesControllerPodObservation(deployment, nodes).complete, false)
+}
 
 describe('Kubernetes relationship coverage and version guarantees', () => {
     it('shows unknown relationship, not Pod zero, when the ReplicaSet collector is omitted', () => {
         const deployment = node('deployment', 'deployment', { Replicas: 2, ReadyReplicas: 0, AvailableReplicas: 0 })
         const pod = node('deployment-hash-pod', 'pod', { Phase: 'Running' }, [owner('missing-rs', 'ReplicaSet')])
-        assert.equal(count(deployment, [deployment, pod]), '관계 미확인')
+        assertUnknownCount(deployment, [deployment, pod])
         assert.equal(resolveKubernetesPodController(pod, [deployment, pod]), undefined)
         assert.equal(kubernetesResourceSelfStatus(deployment).state, 'problem')
     })
@@ -39,7 +45,7 @@ describe('Kubernetes relationship coverage and version guarantees', () => {
         assert.equal(kubernetesControllerPodObservation(deployment, [deployment, rs, done]).complete, true)
         deployment.children = [a]
         deployment.data.K8s.Extra.Status.Replicas = 2
-        assert.equal(count(deployment, [deployment, rs, a]), '관계 미확인')
+        assertUnknownCount(deployment, [deployment, rs, a])
     })
     it('does not let a detail success flag override a stale or failed source marker', () => {
         const pod = node('collection-precedence', 'pod', { Phase: 'Running' })

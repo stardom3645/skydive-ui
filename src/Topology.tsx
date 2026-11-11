@@ -758,6 +758,7 @@ export class Topology extends React.Component<Props, {}> {
     private infrastructureCompactResultKey = ''
     private infrastructureResizeTimer?: number
     private infrastructureLayoutTransition = false
+    private infrastructurePresentationChangePending = false
     private lastVmNameMapRef: Record<string, string> | undefined
     private lastVmNetworkMapRef: Record<string, Array<{ networkName: string, macAddress: string, ipAddress: string }>> | undefined
     private pinnedContainerMiniNodeID: string
@@ -863,6 +864,7 @@ export class Topology extends React.Component<Props, {}> {
             || (this.props.infrastructureVMLayout === 'compact' && prevProps.vmNetworkMap !== this.props.vmNetworkMap)) {
             if (prevProps.infrastructureNodeView !== this.props.infrastructureNodeView) {
                 this.hoverPreview?.hide()
+                this.infrastructurePresentationChangePending = true
                 // Preserve selection/group state and camera anchors, but do not
                 // carry large-card VM row positions into a different footprint.
                 this.infrastructureCompactPlan = undefined
@@ -1451,6 +1453,16 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     expandAllNodes() {
+        if (this.props.infrastructureNodeView === 'objects' && this.nodeTagActive.toLowerCase() !== 'kubernetes') {
+            // Expand is a drilldown at the current reading scale. Explicit Fit
+            // remains available for an overview of the entire expanded graph.
+            const candidates = Array.from(this.d3nodes.values()).filter(node => node.data.type !== WrapperType.Hidden
+                && node.data.wrapped !== this.root && (node.data.wrapped.state.selected || this.isHostSubtreeRoot(node)))
+            const transform = (this.svg?.node() as any)?.__zoom || zoomIdentity, view = this.viewSize()
+            candidates.sort((a, b) => Number(b.data.wrapped.state.selected) - Number(a.data.wrapped.state.selected)
+                || Math.abs(a.x * transform.k + transform.x - view.width / 2) - Math.abs(b.x * transform.k + transform.x - view.width / 2))
+            if (candidates[0]) this.captureGroupViewport(candidates[0].data.id)
+        }
         // 1. 모든 실제 Node 트리를 전부 expanded 처리
         const expand = (node: Node | null) => {
             if (!node) {
@@ -6965,7 +6977,8 @@ export class Topology extends React.Component<Props, {}> {
         }
 
         const previousTransition = this.infrastructureLayoutTransition
-        if (this.branchViewportAnchor) this.infrastructureLayoutTransition = true
+        const presentationChange = this.infrastructurePresentationChangePending && this.nodeTagActive.toLowerCase() !== 'kubernetes'
+        if (this.branchViewportAnchor || presentationChange) this.infrastructureLayoutTransition = true
         this.g.classed('is-infrastructure-scene', this.nodeTagActive.toLowerCase() !== 'kubernetes')
         this.g.classed('is-kubernetes-scene', this.nodeTagActive.toLowerCase() === 'kubernetes')
         this.renderLevels()
@@ -6976,7 +6989,11 @@ export class Topology extends React.Component<Props, {}> {
         // A zero-duration D3 transition still starts on its next timer frame.
         // Commit those final SVG positions before moving the camera; otherwise
         // one frame combines the old cards with the new viewport translation.
-        if (this.branchViewportAnchor) timerFlush()
+        // The worker may resume after relayoutInfrastructureVMs returned.
+        // Keep a view switch instant through that resume, so new card borders
+        // never accompany paths still interpolating from the old dimensions.
+        if (this.branchViewportAnchor || presentationChange) timerFlush()
+        this.infrastructurePresentationChangePending = false
         this.infrastructureLayoutTransition = previousTransition
         if (this.branchViewportAnchor) this.restoreGroupViewport()
         this.refreshTopologyNodeFocus()

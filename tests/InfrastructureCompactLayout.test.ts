@@ -95,11 +95,17 @@ describe('Infrastructure VM compact placement and routing', () => {
         assert.equal(reopened.after.cardHits, 0)
         assert.deepEqual(plan.vmRows, previous.vmRows)
         assert.equal(plan.positions.size, nodes.length)
-        assert.equal(plan.routes.size, edges.length)
+        const traffic = edges.filter(edge => !edge.hierarchy)
+        assert.equal(plan.routes.size, traffic.length)
+        assert.equal(edges.filter(edge => edge.hierarchy).length, 100)
+        for (const edge of edges) {
+            assert.ok(plan.positions.has(edge.sourceID) && plan.positions.has(edge.targetID))
+            if (!edge.hierarchy) assert.ok(plan.routes.has(edge.id), 'every measured edge retains its own path')
+        }
         assert.equal(plan.bundles.length, 50)
         for (const bundle of plan.bundles) {
             assert.equal(bundle.nodeIDs.length, 3)
-            for (const edge of edges.filter(edge => !bundle.nodeIDs.includes(edge.sourceID) && !bundle.nodeIDs.includes(edge.targetID))) {
+            for (const edge of traffic.filter(edge => !bundle.nodeIDs.includes(edge.sourceID) && !bundle.nodeIDs.includes(edge.targetID))) {
                 const points = plan.routes.get(edge.id)!.points
                 assert.ok(!points.slice(1).some((point, i) => segmentHitsCard(points[i], point, bundle)),
                     `foreign edge ${edge.id} enters ${bundle.vmID}`)

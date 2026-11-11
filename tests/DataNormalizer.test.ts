@@ -15,7 +15,7 @@ describe('DataNormalizer', function () {
         }
       ]
 
-      var columns = ['ID', 'Src', 'Mask']
+      var columns = ['ID', 'Src', 'Mask'].map(name => ({ name, options: { filterList: [], display: 'true' } }))
       var rows = [
         [255, "172.17.0.1", ""],
         [455, "", "255.255.0.0"]

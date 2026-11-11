@@ -66,8 +66,10 @@ const extent = (nodes: RoutingCard[]) => ({
 })
 export const compactCardOverlaps = (nodes: RoutingCard[]) => {
     let count = 0
+    const boxes = nodes.map(node => ({ left: node.x - node.width / 2, right: node.x + node.width / 2,
+        top: node.y - node.height / 2 - (node.above || 0), bottom: node.y + node.height / 2 + (node.below || 0) }))
     for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
-        const a = extent([nodes[i]]), b = extent([nodes[j]])
+        const a = boxes[i], b = boxes[j]
         if (Math.min(a.right, b.right) > Math.max(a.left, b.left) + 0.01
             && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 0.01) count++
     }
@@ -108,7 +110,7 @@ const stats = (nodes: CompactLayoutNode[], edges: RoutingEdge[], paths: Map<stri
     return { ...sceneSize(cards, viewport),
         overlaps: compactCardOverlaps(cards), // Infrastructure hierarchy guides are hidden; assess displayed traffic crossings.
         crossings: routeCrossings(edges.filter(edge => !edge.hierarchy), paths),
-        cardHits: edges.reduce((total, edge) => total + routeCardHits(edge, paths.get(edge.id) || [], cards), 0) }
+        cardHits: edges.filter(edge => !edge.hierarchy).reduce((total, edge) => total + routeCardHits(edge, paths.get(edge.id) || [], cards), 0) }
 }
 
 /** Keep drilldown cards under their owner. Invisible alignment wrappers do not
@@ -181,7 +183,11 @@ export function infrastructureCompactLayout(nodes: CompactLayoutNode[], edges: R
         // Measure the benefit in the affected host, while requiring the whole
         // scene's cards and ownership regions remain clear.
         const owner = byID.get(hostID)
-        const ownedIDs = new Set((owner ? subtree(owner) : nodes.filter(node => node.hostID === hostID || vms.includes(node))).map(node => node.id))
+        // Evaluate the ownership blocks being folded. Upper host lanes are
+        // aligned only after acceptance; their obsolete one-row spacers must
+        // not veto a genuine VM-width improvement. Whole-scene collision and
+        // routing checks below still include every ancestor and other host.
+        const ownedIDs = new Set(vms.reduce<CompactLayoutNode[]>((all, vm) => all.concat(subtree(vm)), []).map(node => node.id))
         const branchBefore = sceneSize(visible(current.filter(node => ownedIDs.has(node.id))), viewport)
         const blockWidth = (vm: CompactLayoutNode) => blocks.get(vm.id)!.bounds.right - blocks.get(vm.id)!.bounds.left
         // Target readable cards at roughly 40% zoom, reserving the group
@@ -268,7 +274,10 @@ export function infrastructureCompactLayout(nodes: CompactLayoutNode[], edges: R
             })
             const candidate = current.map(node => ({ ...node, ...positions.get(node.id)! }))
             if (compactCardOverlaps(visible(candidate)) > before.overlaps) { result.reason = 'obstacles'; continue }
-            const incident = edges.filter(edge => moved.has(edge.sourceID) || moved.has(edge.targetID))
+            // Structural guides retain their hierarchy and SVG endpoints, but
+            // are not painted as Infrastructure traffic. Routing their hidden
+            // ports needlessly enlarged the obstacle grid and vetoed rows.
+            const incident = edges.filter(edge => !edge.hierarchy && (moved.has(edge.sourceID) || moved.has(edge.targetID)))
             const trackYs: number[] = []
             rowBottoms.slice(0, -1).forEach(bottom => trackYs.push(...Array.from({ length: 4 }, (_, i) => bottom + 28 + i * 32)))
             const upperTop = Math.min(...vms.map(vm => vm.y - vm.height / 2 - (vm.above || 0)))

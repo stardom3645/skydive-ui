@@ -50,7 +50,7 @@ describe('Connected resource popover', () => {
     it('wraps long names and shows the full-name tooltip outside the scrollable overlay', () => {
         const source = read('src/DataPanels/common/DetailComponents.tsx')
         const css = read('src/DataPanels/common/DetailComponents.css')
-        assert.ok(source.includes('<Tooltip title={item.tooltip || item.name} placement="topLeft"'))
+        assert.ok(source.includes('<OverflowTooltip title={item.tooltip || item.name} force={!!item.tooltip} placement="topLeft"'))
         assert.ok(source.includes("classNames={{ root: 'netdive-connected-resource-name-tooltip' }}"))
         assert.ok(source.includes('getPopupContainer={detailTooltipPopupContainer} autoAdjustOverflow'))
         assert.ok(css.includes('.netdive-connected-resource-popover__name.ant-typography'))

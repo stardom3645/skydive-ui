@@ -1,0 +1,971 @@
+{
+  "date": "2026-11-11",
+  "baselineCommit": "969521a",
+  "branch": "codex/infrastructure-topology-stabilization",
+  "default": "cards",
+  "environment": {
+    "CPU": "Apple M4",
+    "OS": "macOS 26.5.2 arm64",
+    "node": "25.9.0",
+    "npm": "11.12.1",
+    "browserAtFinish": {
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+        "viewport": [
+          1606,
+          753
+        ]
+      },
+      "liveViewport": [
+        1606,
+        753
+      ]
+    },
+    "capturedFixtureLayoutViewport": {
+      "width": 1463,
+      "height": 720
+    },
+    "measurement": "production fixture; warmed resources; 3 mounts per VM count and version; network excluded",
+    "frameLimitation": "~1000ms RAF pauses remain even on a plain SVG control page; foreground/focus attempts did not yield a reliable FPS result"
+  },
+  "performance": [
+    {
+      "variant": "before",
+      "VMs": 30,
+      "samples": 3,
+      "loadMs": {
+        "median": 2418.5,
+        "min": 2370.2999999523163,
+        "max": 2627.899999856949
+      },
+      "zoomCpuMs": {
+        "median": 141.79999995231628,
+        "min": 116.90000009536743,
+        "max": 158.40000009536743
+      },
+      "panCpuMs": {
+        "median": 21.299999952316284,
+        "min": 18.600000143051147,
+        "max": 23.59999990463257
+      },
+      "workerWaitMedianMs": {
+        "compact": 693.9000000953674,
+        "traffic": 1220.8000001907349
+      },
+      "mainThreadMethods": {
+        "addLink": {
+          "medianMs": 0,
+          "medianCalls": 38
+        },
+        "addNode": {
+          "medianMs": 0.10000014305114746,
+          "medianCalls": 99
+        },
+        "flextree": {
+          "medianMs": 2.5999999046325684,
+          "medianCalls": 6
+        },
+        "normalizeTree": {
+          "medianMs": 3.4000003337860107,
+          "medianCalls": 7
+        },
+        "recordConnectionRelation": {
+          "medianMs": 0,
+          "medianCalls": 134
+        },
+        "renderHieraLinks": {
+          "medianMs": 1.0999999046325684,
+          "medianCalls": 1
+        },
+        "renderLinks": {
+          "medianMs": 11.899999856948853,
+          "medianCalls": 1
+        },
+        "renderNodeContents": {
+          "medianMs": 11.400000095367432,
+          "medianCalls": 1
+        },
+        "renderNodes": {
+          "medianMs": 16.799999952316284,
+          "medianCalls": 1
+        },
+        "renderTree": {
+          "medianMs": 65.09999990463257,
+          "medianCalls": 6
+        },
+        "setParent": {
+          "medianMs": 0,
+          "medianCalls": 99
+        },
+        "updateLayerCardLayouts": {
+          "medianMs": 5.700000047683716,
+          "medianCalls": 6
+        }
+      },
+      "frames": {
+        "zoomFrames": {
+          "p50": 33.40000000000077,
+          "p95": 1016.6999999999989,
+          "max": 1017.5,
+          "over100ms": 22
+        },
+        "panFrames": {
+          "p50": 33.30000000000109,
+          "p95": 50,
+          "max": 1016.7000000000007,
+          "over100ms": 1
+        }
+      },
+      "rendered": 104,
+      "DOM": 2815,
+      "dataHash": "58e4ecc7"
+    },
+    {
+      "variant": "before",
+      "VMs": 60,
+      "samples": 3,
+      "loadMs": {
+        "median": 7564.100000143051,
+        "min": 6758.600000143051,
+        "max": 8378.5
+      },
+      "zoomCpuMs": {
+        "median": 156.89999985694885,
+        "min": 138.20000004768372,
+        "max": 190.90000009536743
+      },
+      "panCpuMs": {
+        "median": 27,
+        "min": 25.09999990463257,
+        "max": 27.90000009536743
+      },
+      "workerWaitMedianMs": {
+        "compact": 1542.5999999046326,
+        "traffic": 5220.799999952316
+      },
+      "mainThreadMethods": {
+        "addLink": {
+          "medianMs": 0.09999990463256836,
+          "medianCalls": 68
+        },
+        "addNode": {
+          "medianMs": 0,
+          "medianCalls": 159
+        },
+        "flextree": {
+          "medianMs": 3.6999998092651367,
+          "medianCalls": 6
+        },
+        "normalizeTree": {
+          "medianMs": 7.900000095367432,
+          "medianCalls": 7
+        },
+        "recordConnectionRelation": {
+          "medianMs": 0.19999980926513672,
+          "medianCalls": 224
+        },
+        "renderHieraLinks": {
+          "medianMs": 1.3999998569488525,
+          "medianCalls": 1
+        },
+        "renderLinks": {
+          "medianMs": 21.399999856948853,
+          "medianCalls": 1
+        },
+        "renderNodeContents": {
+          "medianMs": 24.09999990463257,
+          "medianCalls": 1
+        },
+        "renderNodes": {
+          "medianMs": 37.700000047683716,
+          "medianCalls": 1
+        },
+        "renderTree": {
+          "medianMs": 110.89999961853027,
+          "medianCalls": 6
+        },
+        "setParent": {
+          "medianMs": 0,
+          "medianCalls": 159
+        },
+        "updateLayerCardLayouts": {
+          "medianMs": 9.800000190734863,
+          "medianCalls": 6
+        }
+      },
+      "frames": {
+        "zoomFrames": {
+          "p50": 34.149999999999636,
+          "p95": 1016.7000000000007,
+          "max": 1016.7999999999993,
+          "over100ms": 24
+        },
+        "panFrames": {
+          "p50": 33.30000000000291,
+          "p95": 50,
+          "max": 1016.7000000000007,
+          "over100ms": 3
+        }
+      },
+      "rendered": 164,
+      "DOM": 4285,
+      "dataHash": "c4cb445e"
+    },
+    {
+      "variant": "before",
+      "VMs": 100,
+      "samples": 3,
+      "loadMs": {
+        "median": 18599.5,
+        "min": 17642.5,
+        "max": 18908
+      },
+      "zoomCpuMs": {
+        "median": 195.70000004768372,
+        "min": 188.70000004768372,
+        "max": 247.20000004768372
+      },
+      "panCpuMs": {
+        "median": 35.39999985694885,
+        "min": 33.700000047683716,
+        "max": 37.5
+      },
+      "workerWaitMedianMs": {
+        "compact": 3225.0999999046326,
+        "traffic": 13968.5
+      },
+      "mainThreadMethods": {
+        "addLink": {
+          "medianMs": 0.09999990463256836,
+          "medianCalls": 108
+        },
+        "addNode": {
+          "medianMs": 0.19999980926513672,
+          "medianCalls": 239
+        },
+        "flextree": {
+          "medianMs": 4.399999618530273,
+          "medianCalls": 6
+        },
+        "normalizeTree": {
+          "medianMs": 14.799999713897705,
+          "medianCalls": 7
+        },
+        "recordConnectionRelation": {
+          "medianMs": 0.10000014305114746,
+          "medianCalls": 344
+        },
+        "renderHieraLinks": {
+          "medianMs": 1.3000001907348633,
+          "medianCalls": 1
+        },
+        "renderLinks": {
+          "medianMs": 22,
+          "medianCalls": 1
+        },
+        "renderNodeContents": {
+          "medianMs": 15.799999952316284,
+          "medianCalls": 1
+        },
+        "renderNodes": {
+          "medianMs": 25.199999809265137,
+          "medianCalls": 1
+        },
+        "renderTree": {
+          "medianMs": 109.90000009536743,
+          "medianCalls": 6
+        },
+        "setParent": {
+          "medianMs": 0.09999990463256836,
+          "medianCalls": 239
+        },
+        "updateLayerCardLayouts": {
+          "medianMs": 12.100000143051147,
+          "medianCalls": 6
+        }
+      },
+      "frames": {
+        "zoomFrames": {
+          "p50": 66.70000000000073,
+          "p95": 1016.6999999999971,
+          "max": 1016.7999999999956,
+          "over100ms": 25
+        },
+        "panFrames": {
+          "p50": 33.30000000000291,
+          "p95": 50.099999999998545,
+          "max": 1017.6000000000058,
+          "over100ms": 3
+        }
+      },
+      "rendered": 244,
+      "DOM": 6245,
+      "dataHash": "53cd7129"
+    },
+    {
+      "variant": "after",
+      "VMs": 30,
+      "samples": 3,
+      "loadMs": {
+        "median": 960.0999999046326,
+        "min": 919.0999999046326,
+        "max": 1051.4000000953674
+      },
+      "zoomCpuMs": {
+        "median": 166.5,
+        "min": 106.79999995231628,
+        "max": 182.20000004768372
+      },
+      "panCpuMs": {
+        "median": 18.600000143051147,
+        "min": 17.90000009536743,
+        "max": 18.699999809265137
+      },
+      "workerWaitMedianMs": {
+        "compact": 162.10000014305115,
+        "traffic": 253.5
+      },
+      "mainThreadMethods": {
+        "addLink": {
+          "medianMs": 0.20000004768371582,
+          "medianCalls": 38
+        },
+        "addNode": {
+          "medianMs": 0.19999980926513672,
+          "medianCalls": 99
+        },
+        "flextree": {
+          "medianMs": 3.3000001907348633,
+          "medianCalls": 6
+        },
+        "normalizeTree": {
+          "medianMs": 3.499999523162842,
+          "medianCalls": 7
+        },
+        "recordConnectionRelation": {
+          "medianMs": 0.20000004768371582,
+          "medianCalls": 134
+        },
+        "renderHieraLinks": {
+          "medianMs": 1.7000000476837158,
+          "medianCalls": 1
+        },
+        "renderLinks": {
+          "medianMs": 16.100000143051147,
+          "medianCalls": 1
+        },
+        "renderNodeContents": {
+          "medianMs": 13.099999904632568,
+          "medianCalls": 1
+        },
+        "renderNodes": {
+          "medianMs": 20.700000047683716,
+          "medianCalls": 1
+        },
+        "renderTree": {
+          "medianMs": 73.5,
+          "medianCalls": 6
+        },
+        "setParent": {
+          "medianMs": 0,
+          "medianCalls": 99
+        },
+        "updateLayerCardLayouts": {
+          "medianMs": 5.700000524520874,
+          "medianCalls": 6
+        }
+      },
+      "frames": {
+        "zoomFrames": {
+          "p50": 41.65000000000009,
+          "p95": 1016.7000000000007,
+          "max": 1016.8000000000002,
+          "over100ms": 24
+        },
+        "panFrames": {
+          "p50": 33.30000000000109,
+          "p95": 34.30000000000109,
+          "max": 1000,
+          "over100ms": 1
+        }
+      },
+      "rendered": 104,
+      "DOM": 2815,
+      "dataHash": "58e4ecc7"
+    },
+    {
+      "variant": "after",
+      "VMs": 60,
+      "samples": 3,
+      "loadMs": {
+        "median": 1891.2999999523163,
+        "min": 1862.8000001907349,
+        "max": 1994.2999999523163
+      },
+      "zoomCpuMs": {
+        "median": 136.80000019073486,
+        "min": 136.29999995231628,
+        "max": 155.20000004768372
+      },
+      "panCpuMs": {
+        "median": 24.59999990463257,
+        "min": 24,
+        "max": 25
+      },
+      "workerWaitMedianMs": {
+        "compact": 407.09999990463257,
+        "traffic": 668.1999998092651
+      },
+      "mainThreadMethods": {
+        "addLink": {
+          "medianMs": 0,
+          "medianCalls": 68
+        },
+        "addNode": {
+          "medianMs": 0.20000004768371582,
+          "medianCalls": 159
+        },
+        "flextree": {
+          "medianMs": 3.499999761581421,
+          "medianCalls": 6
+        },
+        "normalizeTree": {
+          "medianMs": 9.500000238418579,
+          "medianCalls": 7
+        },
+        "recordConnectionRelation": {
+          "medianMs": 0.09999990463256836,
+          "medianCalls": 224
+        },
+        "renderHieraLinks": {
+          "medianMs": 2,
+          "medianCalls": 1
+        },
+        "renderLinks": {
+          "medianMs": 11.899999856948853,
+          "medianCalls": 1
+        },
+        "renderNodeContents": {
+          "medianMs": 36.90000009536743,
+          "medianCalls": 1
+        },
+        "renderNodes": {
+          "medianMs": 45.90000009536743,
+          "medianCalls": 1
+        },
+        "renderTree": {
+          "medianMs": 111.10000014305115,
+          "medianCalls": 6
+        },
+        "setParent": {
+          "medianMs": 0,
+          "medianCalls": 159
+        },
+        "updateLayerCardLayouts": {
+          "medianMs": 8.500000238418579,
+          "medianCalls": 6
+        }
+      },
+      "frames": {
+        "zoomFrames": {
+          "p50": 49.75,
+          "p95": 1016.7000000000007,
+          "max": 1017.2000000000007,
+          "over100ms": 24
+        },
+        "panFrames": {
+          "p50": 33.30000000000109,
+          "p95": 49.900000000001455,
+          "max": 1016.5999999999985,
+          "over100ms": 3
+        }
+      },
+      "rendered": 164,
+      "DOM": 4285,
+      "dataHash": "c4cb445e"
+    },
+    {
+      "variant": "after",
+      "VMs": 100,
+      "samples": 3,
+      "loadMs": {
+        "median": 3359.600000143051,
+        "min": 3101.100000143051,
+        "max": 3399.2000000476837
+      },
+      "zoomCpuMs": {
+        "median": 215.29999995231628,
+        "min": 202.79999995231628,
+        "max": 230.79999995231628
+      },
+      "panCpuMs": {
+        "median": 34.700000047683716,
+        "min": 33.90000009536743,
+        "max": 34.90000009536743
+      },
+      "workerWaitMedianMs": {
+        "compact": 726.7999999523163,
+        "traffic": 1340.7000000476837
+      },
+      "mainThreadMethods": {
+        "addLink": {
+          "medianMs": 0.09999990463256836,
+          "medianCalls": 108
+        },
+        "addNode": {
+          "medianMs": 0.10000014305114746,
+          "medianCalls": 239
+        },
+        "flextree": {
+          "medianMs": 4.800000429153442,
+          "medianCalls": 6
+        },
+        "normalizeTree": {
+          "medianMs": 13.299999713897705,
+          "medianCalls": 7
+        },
+        "recordConnectionRelation": {
+          "medianMs": 0.09999990463256836,
+          "medianCalls": 344
+        },
+        "renderHieraLinks": {
+          "medianMs": 2.0999999046325684,
+          "medianCalls": 1
+        },
+        "renderLinks": {
+          "medianMs": 16.59999990463257,
+          "medianCalls": 1
+        },
+        "renderNodeContents": {
+          "medianMs": 21.59999990463257,
+          "medianCalls": 1
+        },
+        "renderNodes": {
+          "medianMs": 31.90000009536743,
+          "medianCalls": 1
+        },
+        "renderTree": {
+          "medianMs": 113.20000004768372,
+          "medianCalls": 6
+        },
+        "setParent": {
+          "medianMs": 0,
+          "medianCalls": 239
+        },
+        "updateLayerCardLayouts": {
+          "medianMs": 8.099999904632568,
+          "medianCalls": 6
+        }
+      },
+      "frames": {
+        "zoomFrames": {
+          "p50": 49.95000000000073,
+          "p95": 1016.7000000000007,
+          "max": 1016.7000000000044,
+          "over100ms": 25
+        },
+        "panFrames": {
+          "p50": 33.30000000000291,
+          "p95": 50,
+          "max": 1033.4000000000015,
+          "over100ms": 4
+        }
+      },
+      "rendered": 244,
+      "DOM": 6245,
+      "dataHash": "53cd7129"
+    }
+  ],
+  "reactCommitWaitSingleSamples": [
+    {
+      "variant": "before",
+      "count": 30,
+      "waits": [
+        {
+          "pending": 104,
+          "ms": 443.7999999523163
+        }
+      ],
+      "done": true
+    },
+    {
+      "variant": "before",
+      "count": 60,
+      "waits": [
+        {
+          "pending": 164,
+          "ms": 661.2999999523163
+        }
+      ],
+      "done": true
+    },
+    {
+      "variant": "before",
+      "count": 100,
+      "waits": [
+        {
+          "pending": 244,
+          "ms": 991.6999998092651
+        }
+      ],
+      "done": true
+    },
+    {
+      "variant": "after",
+      "count": 30,
+      "waits": [
+        {
+          "pending": 104,
+          "ms": 415.40000009536743
+        }
+      ],
+      "done": true
+    },
+    {
+      "variant": "after",
+      "count": 60,
+      "waits": [
+        {
+          "pending": 164,
+          "ms": 643
+        }
+      ],
+      "done": true
+    },
+    {
+      "variant": "after",
+      "count": 100,
+      "waits": [
+        {
+          "pending": 244,
+          "ms": 987.2999999523163
+        }
+      ],
+      "done": true
+    }
+  ],
+  "apiReference": {
+    "G.V()": {
+      "httpMs": 365.61316600000004,
+      "PythonJSONParseMs": 40.01220899999991,
+      "count": 1225
+    },
+    "G.E()": {
+      "httpMs": 36.51424999999997,
+      "PythonJSONParseMs": 3.2077499999999537,
+      "count": 2796
+    }
+  },
+  "geometry": {
+    "fixtureScenes": 18,
+    "overlaps": 0,
+    "trafficEndpointErrors": 0,
+    "hierarchyEndpointErrors": 0,
+    "contentDimensionErrors": 0,
+    "dataHashEqualByCount": true,
+    "liveScenes": {
+      "initial": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 4,
+        "compact": 4,
+        "groups": 0,
+        "types": {
+          "switch": 1,
+          "host": 3
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "partial": {
+        "hierarchyPaths": 37,
+        "hierarchyDetached": 0,
+        "rendered": 13,
+        "compact": 13,
+        "groups": 5,
+        "types": {
+          "switch": 1,
+          "host": 3,
+          "device": 1,
+          "bridge": 3,
+          "vlan": 1,
+          "libvirt": 3,
+          "dummy": 1
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "hostHover": true,
+      "groupSearch": true,
+      "routerDetail": true,
+      "globalVMSearch": true,
+      "connectionCounts": [
+        2,
+        17,
+        2
+      ],
+      "focusCoordinatesStable": true,
+      "initialSettled": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 4,
+        "compact": 4,
+        "groups": 0,
+        "types": {
+          "switch": 1,
+          "host": 3
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "explicitFitZoom": 0.02,
+      "fullSceneVMSearch": true
+    },
+    "liveFull": {
+      "beforeZoom": 0.8,
+      "afterZoom": 0.8,
+      "full": {
+        "hierarchyPaths": 847,
+        "hierarchyDetached": 0,
+        "rendered": 740,
+        "compact": 740,
+        "groups": 25,
+        "types": {
+          "switch": 1,
+          "host": 3,
+          "device": 66,
+          "bridge": 98,
+          "vlan": 85,
+          "libvirt": 183,
+          "tuntap": 277,
+          "ovsport": 10,
+          "dummy": 2,
+          "switchport": 12,
+          "openvswitch": 1,
+          "ovsbridge": 1,
+          "internal": 1
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "state": {
+        "zoom": 0.8,
+        "wrapped": 128,
+        "rows": 14,
+        "reason": "compact",
+        "before": {
+          "width": 93487.55555555556,
+          "height": 4958.5,
+          "fitScale": 0.00950447356035503,
+          "overlaps": 0,
+          "crossings": 7418,
+          "cardHits": 4446
+        },
+        "after": {
+          "width": 49586,
+          "height": 11259.5,
+          "fitScale": 0.01791937240350099,
+          "overlaps": 0,
+          "crossings": 5240,
+          "cardHits": 1107
+        },
+        "trafficPaths": 790,
+        "selectedCount": 1
+      },
+      "zoomChanged": true,
+      "dragChanged": true,
+      "cards": {
+        "hierarchyPaths": 847,
+        "hierarchyDetached": 0,
+        "rendered": 740,
+        "compact": 0,
+        "groups": 0,
+        "types": {
+          "switch": 1,
+          "host": 3,
+          "device": 66,
+          "bridge": 98,
+          "vlan": 85,
+          "libvirt": 183,
+          "tuntap": 277,
+          "ovsport": 10,
+          "dummy": 2,
+          "switchport": 12,
+          "openvswitch": 1,
+          "ovsbridge": 1,
+          "internal": 1
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "rollback": true
+    },
+    "trafficBodyCheck": {
+      "routes": 790,
+      "edges": 790,
+      "obstructed": 0,
+      "totalHits": 0
+    }
+  },
+  "panelsAndProblems": {
+    "problemNavigation": true,
+    "kubernetesCompactNodes": 0,
+    "yamlLoaded": true,
+    "infrastructureReturn": true,
+    "hostResourceTab": true,
+    "hostDiagnosticTab": true,
+    "cardRollbackPreservedSelectionAndTab": true,
+    "logBodyAvailable": false,
+    "logUnavailableReason": "No container information in selected Pod"
+  },
+  "relationAudit": {
+    "totalNodes": 1225,
+    "totalEdges": 2796,
+    "infrastructureNodes": 713,
+    "infrastructureEdges": 1787,
+    "types": {
+      "libvirt": 177,
+      "tuntap": 269,
+      "vlan": 82,
+      "device": 63,
+      "bridge": 95,
+      "ovsport": 9,
+      "switchport": 9,
+      "internal": 1,
+      "openvswitch": 1,
+      "dummy": 2,
+      "ovsbridge": 1,
+      "host": 3,
+      "switch": 1
+    },
+    "relations": {
+      "layer2": 497,
+      "ownership": 709,
+      "vlayer2": 291,
+      "vownership": 290
+    },
+    "missingEndpoints": 0,
+    "selfEdges": 0,
+    "duplicateInfraRelations": 0,
+    "reversedInfraRelations": 0,
+    "physicalAndVirtualOwnershipChildren": 290,
+    "unknown": {
+      "bridge -> dummy: layer2": 2
+    }
+  },
+  "testComparison": {
+    "beforePassing": 1179,
+    "afterPassing": 1187,
+    "beforeFailures": 19,
+    "afterFailures": 14,
+    "resolvedContractFailures": [
+      "Connected resource popover wraps long names and shows the full-name tooltip outside the scrollable overlay:",
+      "DataNormalizer #normalize() should have flatten the data:",
+      "Kubernetes relationship coverage and version guarantees resolves a collected UID owner chain, counts current Pods, and preserves legitimate zero:",
+      "Kubernetes relationship coverage and version guarantees shows unknown relationship, not Pod zero, when the ReplicaSet collector is omitted:",
+      "Topology context menu contract keeps context actions capability-based and restores focus:"
+    ],
+    "remainingExistingFailures": [
+      "Infrastructure summary panel density uses an infrastructure-only compact variant for the four KPI cards:",
+      "Infrastructure summary panel density uses a three-column overview grid while preserving the per-host two-column grid:",
+      "Kubernetes detail UI contract keeps the cluster and node panels on canonical shared components:",
+      "Kubernetes detail UI contract keeps node information hierarchy and workload exploration compact:",
+      "Kubernetes detail UI contract uses the shared operational hierarchy for cluster warning and error states:",
+      "Kubernetes detail UI contract uses shared object status and canonical direct-child summaries on topology cards:",
+      "Kubernetes detail UI contract keeps stopped Mold clusters visible but suppresses their Kubernetes descendants:",
+      "Kubernetes detail UI contract keeps node accuracy rules on shared presentation contracts:",
+      "Kubernetes detail UI contract keeps the namespace panel on the cluster and node shared detail grammar:",
+      "Kubernetes detail UI contract keeps StatefulSet detail on shared long-value, resource and relationship grammar:",
+      "Kubernetes detail UI contract keeps all shared Kubernetes detail typography on the 11px semantic floor:",
+      "Every Netdive verdict exposes its criteria audits every production operational summary, including the independent Cluster implementation:",
+      "Operational panel shared visual contract builds event history with the same shared panel grammar as Kubernetes collection:",
+      "Operational panel shared visual contract keeps the event table within the viewport beside the labeled navigation rail:"
+    ],
+    "newFailures": []
+  },
+  "dependenciesChanged": false,
+  "audit": {
+    "D3Advisories": [],
+    "remaining": {
+      "info": 0,
+      "low": 4,
+      "moderate": 16,
+      "high": 35,
+      "critical": 5,
+      "total": 60
+    }
+  },
+  "excludedMeasurements": {
+    "performance.iteration1.json": "intermediate implementation; only its complete 969521a baseline samples are used",
+    "performance.final-after.json": "run interrupted by overlapping browser navigation; all samples from that run excluded; clean-after is an independent repeat"
+  },
+  "frameControl": {
+    "graph": {
+      "done": true,
+      "sets": {
+        "normal": [
+          1000.0999999999767,
+          33.40000000002328,
+          1016.5999999999767,
+          16.400000000023283,
+          1000,
+          49.90000000002328,
+          1000.3999999999069,
+          15.800000000046566,
+          1000.9000000000233,
+          15.79999999993015,
+          1000.8000000000466,
+          33.40000000002328
+        ],
+        "hiddenDiagnostic": [
+          16.699999999953434,
+          999.9000000000233,
+          1015.6999999999534,
+          1001,
+          1016.7000000000698,
+          1000,
+          1016.6999999999534,
+          1000,
+          1016.5999999999767,
+          1016.5,
+          1016.7000000000698,
+          1000.0999999999767
+        ]
+      }
+    },
+    "plain": {
+      "done": true,
+      "frames": [
+        16.569999999999993,
+        16.69999999999999,
+        15.700000000000017,
+        17.599999999999994,
+        16.69999999999999,
+        1000,
+        16.59999999999991,
+        1000.0000000000002,
+        16.799999999999727,
+        1000,
+        16.59999999999991,
+        1016.6999999999998
+      ]
+    }
+  },
+  "phase3Assessment": {
+    "InfrastructureDevelopment": "Conditional go using canonical collected relations and existing unknown-edge boundaries",
+    "productionDefaultSwitch": "Hold: reliable foreground FPS assessment and wider operational scenarios remain",
+    "KubernetesWall": "No feature/source changes; unresolved shared/Kubernetes UI contracts require a separate review before phase 4"
+  },
+  "rootCauseEvidence": {
+    "widthImprovementScope": "VM ownership blocks were rejected by still-wide upper host lanes, before those lanes could be aligned",
+    "gridVerticesBefore": 117568,
+    "gridVertexLimitBeforeAndAfter": 50000,
+    "structuralGuides": "Preserved in hierarchy/SVG; excluded only from hidden-guide traffic routing and visible-traffic safety statistics",
+    "instantModeCommit": "Pending view change survives both worker passes; node and edge SVG transitions flushed together"
+  }
+}
