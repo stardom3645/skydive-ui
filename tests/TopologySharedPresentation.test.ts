@@ -94,7 +94,7 @@ function rendererProbe() {
     const join: any = {
         data: (regions: TopologyGroupRegion[]) => { rendered = regions; return join },
         select: () => join, exit: () => join, remove: () => join, enter: () => join,
-        append: () => join, merge: () => join, attr: () => join, style: () => join, text: () => join,
+        append: () => join, merge: () => join, attr: () => join, classed: () => join, style: () => join, text: () => join,
         transition: () => join, duration: () => join
     }
     probe.g = { classed: () => probe.g }
@@ -119,7 +119,7 @@ function rendererProbe() {
 }
 
 describe('Shared topology presentation', () => {
-    it('uses the same rounded frames for Infrastructure hosts and Kubernetes clusters, retaining switch surfaces', () => {
+    it('keeps the same packed bounds while refining only Infrastructure host frames and retaining switch surfaces', () => {
         const { branch, render } = rendererProbe()
         const nodes = [...branch('a', 'host'), ...branch('b', 'switch', 1000)]
         const before = JSON.stringify(nodes)
@@ -128,7 +128,10 @@ describe('Shared topology presentation', () => {
         assert.equal((expected[0].path.match(/ C /g) || []).length, 4)
         assert.strictEqual(expected[0].clipPath, undefined)
         const clusters = [...branch('a', 'cluster'), ...branch('b', 'switch', 1000)]
-        assert.deepStrictEqual(render('kubernetes', clusters), expected)
+        const kube = render('kubernetes', clusters)
+        assert.deepStrictEqual(kube.map(r => [r.id, r.bounds, r.nodeIDs]), expected.map(r => [r.id, r.bounds, r.nodeIDs]))
+        assert.notEqual(kube[0].path, expected[0].path)
+        assert.equal(kube[1].path, expected[1].path)
         assert.deepStrictEqual(render('인프라스트럭처', nodes), expected)
         assert.strictEqual(JSON.stringify(nodes), before)
     })
