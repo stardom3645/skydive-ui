@@ -1,4 +1,5 @@
 /** Semantic graph traversal. No screen coordinates, display parents, name/IP matching or traffic inference. */
+import { verifiedDummyBridge } from './InfrastructureRelations'
 export type ConnectionScope = 'direct' | 'all'
 export interface RelationNode { id: string; data: any }
 export interface RelationEdge { id: string; source: RelationNode; target: RelationNode; data: any }
@@ -43,7 +44,8 @@ export function connectionRelationKind(edge: RelationEdge): Kind {
     const a = type(edge.source), b = type(edge.target), relation = String(edge.data?.RelationType || '').toLowerCase()
     if (kube(edge.source) !== kube(edge.target)) return ['node', 'container', 'ownership'].includes(relation) ? 'placement' : 'unknown'
     if (relation === 'ownership' || relation === 'vownership') return 'owner'
-    if (!kube(edge.source)) return physicalRelations.has(relation) && networkTypes.has(a) && networkTypes.has(b) ? 'network' : 'unknown'
+    if (!kube(edge.source)) return physicalRelations.has(relation)
+        && (networkTypes.has(a) && networkTypes.has(b) || relation === 'layer2' && verifiedDummyBridge(edge)) ? 'network' : 'unknown'
     if ((a === 'node' && b === 'pod') || (a === 'persistentvolume' && b === 'node') || relation === 'container') return 'placement'
     if (relation === a && ((a === 'deployment' && b === 'replicaset') || (a === 'cronjob' && b === 'job')
         || (controllers.has(a) && !['deployment', 'cronjob'].includes(a) && b === 'pod'))) return 'owner'

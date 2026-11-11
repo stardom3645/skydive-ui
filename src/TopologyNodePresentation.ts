@@ -54,7 +54,7 @@ const kinds: Record<string, string> = {
     persistentvolumeclaim: 'PVC', persistentvolume: 'PV', storageclass: 'StorageClass',
     host: '호스트', bridge: '호스트 브리지', ovsbridge: '가상 스위치', switch: '스위치',
     libvirt: '가상머신', bond: '본딩 인터페이스', tun: '가상 인터페이스',
-    device: '네트워크 인터페이스', vlan: 'VLAN', port: '포트', switchport: '스위치 포트'
+    device: '네트워크 인터페이스', vlan: 'VLAN', port: '포트', switchport: '스위치 포트', dummy: 'Dummy 인터페이스'
 }
 const typeOf = (node: Node) => String(node.data?.Type || '').toLowerCase()
 const networkTypes = new Set(['device', 'nic', 'interface', 'port', 'switchport', 'bond', 'bridge', 'ovsbridge',
