@@ -5783,7 +5783,8 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private renderTopologyGroupRegions(cardWidth: (node: D3Node) => number, cardHeight: (node: D3Node) => number) {
-        // Hosts and Kubernetes clusters share the gently varying rounded frame.
+        // Host frames reuse the disjoint envelopes already reserved by packing.
+        // Kubernetes keeps its existing row-following silhouette.
         const regions = topologyGroupRegions(Array.from(this.d3nodes.values()).map(node => {
             const backplate = node.data.type === WrapperType.Group
                 && !topologyGroupFullyExpanded(node.data.wrapped) ? topologyGroupStackOffset : 0
@@ -5801,7 +5802,7 @@ export class Topology extends React.Component<Props, {}> {
                 above: painted.above,
                 below: painted.below
             }
-        }), true)
+        }), true, this.nodeTagActive.toLowerCase() !== 'kubernetes')
         const group = this.gGroupRegions.selectAll('g.topology-group-region')
             .data(regions, (region: any) => region.id)
         group.exit().remove()
@@ -5815,6 +5816,7 @@ export class Topology extends React.Component<Props, {}> {
         caption.append('foreignObject').attr('height', 24).attr('y', -26)
             .append('xhtml:div').attr('class', 'topology-host-caption__name')
         const merged = entered.merge(group)
+            .classed('topology-group-region--infrastructure', this.nodeTagActive.toLowerCase() !== 'kubernetes')
             .attr('data-group-id', region => region.id)
             .attr('data-tone', region => region.variant)
             .attr('data-shape', region => region.bounds

@@ -293,7 +293,19 @@ const roundedHostRegionPath = (nodes: TopologyRegionNode[]): string => {
 // intensity difference between neighboring branches.
 export const TOPOLOGY_GROUP_TONE_LIGHTNESS = [246, 239, 248, 236]
 
-export const topologyGroupRegions = (nodes: TopologyRegionNode[], hostRectangles = false): TopologyGroupRegion[] => {
+/** Infrastructure already packs disjoint host envelopes. Use those exact bounds
+ * for a quiet frame instead of following every sparse row with another bulge.
+ * This is presentation only: no spacing, ownership or card position changes. */
+export const topologyInfrastructureFramePath = (bounds: TopologyRegionBand): string => {
+    const { left: l, right: r, top: t, bottom: b } = bounds
+    const radius = Math.min(32, (r - l) / 2, (b - t) / 2), c = radius * (1 - 0.55228475)
+    return `M ${l + radius},${t} L ${r - radius},${t} C ${r - c},${t} ${r},${t + c} ${r},${t + radius}`
+        + ` L ${r},${b - radius} C ${r},${b - c} ${r - c},${b} ${r - radius},${b}`
+        + ` L ${l + radius},${b} C ${l + c},${b} ${l},${b - c} ${l},${b - radius}`
+        + ` L ${l},${t + radius} C ${l},${t + c} ${l + c},${t} ${l + radius},${t} Z`
+}
+
+export const topologyGroupRegions = (nodes: TopologyRegionNode[], hostRectangles = false, infrastructureFrames = false): TopologyGroupRegion[] => {
     const branches = topologyVisibleBranches(nodes, hostRectangles)
     const clips = regionClipPaths(branches)
     const regions = branches
@@ -303,7 +315,8 @@ export const topologyGroupRegions = (nodes: TopologyRegionNode[], hostRectangles
             const rectangular = hostRectangles && ['host', 'cluster'].includes(branch.nodes.find(node => node.id === branch.id)!.type || '')
             const bounds = rectangular ? topologyHostRegionBounds(branch.nodes) : undefined
             return { id: branch.id, nodeIDs: branch.nodes.map(node => node.id), bounds,
-                path: rectangular ? roundedHostRegionPath(branch.nodes)
+                path: rectangular ? infrastructureFrames && bounds && branch.nodes.some(node => node.id === branch.id && node.type === 'host')
+                    ? topologyInfrastructureFramePath(bounds) : roundedHostRegionPath(branch.nodes)
                     : regionPathFromBands(topologyGroupRegionEnvelope(branch.nodes), 32, true),
                 clipPath: rectangular ? undefined : clips.get(branch.id), variant: regionVariant(branch.id) }
         })

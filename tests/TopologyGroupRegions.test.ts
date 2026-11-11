@@ -161,6 +161,23 @@ describe('Topology subtree background regions', () => {
 
 
 describe('Infrastructure host rectangles', () => {
+    it('uses four stable corners within the existing packed envelope without changing Kubernetes or node coordinates', () => {
+        const nodes = [node('host', undefined, { type: 'host', width: 360 }),
+            node('wide', 'host', { y: 600, x: 500, width: 1200 }),
+            node('narrow', 'host', { y: 300, width: 100, above: 41 })]
+        const before = JSON.stringify(nodes), bounds = topologyHostRegionBounds(nodes)!
+        const legacy = topologyGroupRegions(nodes, true)[0]
+        const frame = topologyGroupRegions(nodes, true, true)[0]
+        assert.deepStrictEqual(frame.bounds, legacy.bounds)
+        assert.equal((frame.path.match(/ C /g) || []).length, 4)
+        for (let y = bounds.top + 33; y < bounds.bottom - 33; y += 20) {
+            assert.ok(pathContains(frame.path, bounds.left + 1, y))
+            assert.ok(!pathContains(frame.path, bounds.left - 1, y))
+        }
+        assert.equal(JSON.stringify(nodes), before)
+        const cluster = nodes.map(n => n.type === 'host' ? { ...n, type: 'cluster' } : n)
+        assert.equal(topologyGroupRegions(cluster, true, true)[0].path, topologyGroupRegions(cluster, true)[0].path)
+    })
     it('encloses every row, NIC, badge and group backplate in a gently varying rounded host outline', () => {
         const nodes = [node('root', undefined, { visible: false }),
             node('host', 'root', { type: 'host', width: 580, height: 404, above: 41 }),

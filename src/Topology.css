@@ -1583,6 +1583,15 @@ svg {
 .topology-group-region:is([data-shape="host-rectangle"], [data-shape="cluster-rectangle"]) .topology-group-region__base { fill-opacity: 0.04; }
 .topology-group-region:is([data-shape="host-rectangle"], [data-shape="cluster-rectangle"]) .topology-group-region__pattern { opacity: 0.32; }
 .topology-host-caption { pointer-events: none; }
+/* Infrastructure ownership frames stay behind the network flow. Stable straight
+ * sides replace row-shaped shoulders; group/selection colors remain on cards. */
+.topology-group-region--infrastructure[data-shape="host-rectangle"] .topology-group-region__shade {
+    fill-opacity: 0.38;
+    stroke-opacity: 0.38;
+    filter: none;
+}
+.topology-group-region--infrastructure[data-shape="host-rectangle"] .topology-group-region__base,
+.topology-group-region--infrastructure[data-shape="host-rectangle"] .topology-group-region__pattern { display: none; }
 .topology-host-caption foreignObject { overflow: visible; }
 .topology-host-caption__name {
     box-sizing: border-box;
