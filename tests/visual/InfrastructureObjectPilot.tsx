@@ -15,6 +15,7 @@ import '../../src/index.css'
 import '../../src/antd-netdive.css'
 
 const config = new Config(), noop = () => undefined
+const objectView: InfrastructureNodeView = new URLSearchParams(location.search).get('nodes') === 'all' ? 'objects' : 'objects-pilot'
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const tokens = Object.entries(styles(createMuiTheme()).app).reduce((all, [key, value]) => key.startsWith('--') ? { ...all, [key]: value } : all, {})
@@ -41,10 +42,25 @@ function populate(graph: any, count: number) {
         if (parent) graph.recordConnectionRelation(`owner-${id}`, parent, node, { RelationType: 'ownership' })
         return node as Node
     }
+    const sw = add('switch-core', 'switch', 5015)
+    delete sw.data.State; sw.data.Probe = 'lldp'
+    const ports = Array.from({ length: 8 }, (_, i) => {
+        const port = add(`switch-port-${i}`, 'switchport', 5018, sw)
+        delete port.data.State; port.data.Probe = 'lldp'; port.data.LLDP = { PortID: String(i) }
+        return port
+    })
     for (let h = 0; h < 2; h++) {
         const host = add(`host-${h}`, 'host', 5020)
         const nic = add(`eth-${h}`, 'device', 5030, host)
         const bridge = add(`br-${h}`, 'ovsbridge', 7040, host)
+        graph.addLink(`physical-${h}`, ports[h], nic, ['layer2'], { RelationType: 'layer2' })
+        const system = add(h ? 'scvm' : 'ccvm', 'libvirt', 7060, host)
+        const systemNic = add(`system-nic-${h}`, 'tuntap', 7060, system)
+        const router = add(`r-${h}-VM`, 'libvirt', 7070, host)
+        const routerNic = add(`router-nic-${h}`, 'tuntap', 7070, router)
+        graph.addLink(`system-traffic-${h}`, bridge, systemNic, ['layer2'], { RelationType: 'layer2' })
+        graph.addLink(`router-traffic-${h}`, bridge, routerNic, ['layer2'], { RelationType: 'layer2' })
+        for (let i = 0; i < 8; i++) add(`vlan-${h}-${i}`, 'vlan', 5040, host)
         graph.addLink(`uplink-${h}`, nic, bridge, ['layer2'], { RelationType: 'layer2' })
         for (let v = h; v < count; v += 2) {
             const vm = add(`vm-${String(v).padStart(3, '0')}`, 'libvirt', 7080, host)
@@ -134,9 +150,9 @@ function Preview() {
         setBusy(true); setResults([])
         try {
             // Warm both renderers/workers and browser resource/font caches.
-            for (const mode of ['cards', 'objects-pilot'] as InfrastructureNodeView[]) await mount(mode, 8)
+            for (const mode of ['cards', objectView] as InfrastructureNodeView[]) await mount(mode, 8)
             for (const count of counts) for (let round = 0; round < rounds; round++) {
-                const modes: InfrastructureNodeView[] = round % 2 ? ['objects-pilot', 'cards'] : ['cards', 'objects-pilot']
+                const modes: InfrastructureNodeView[] = round % 2 ? [objectView, 'cards'] : ['cards', objectView]
                 for (const mode of modes) {
                     await measure(mode, count, round, 'load', () => mount(mode, count))
                     const g = ref.current as any
@@ -172,8 +188,8 @@ function Preview() {
     return <ConfigProvider><main className="netdive-ant-theme" style={tokens}>
         <Space style={{ padding: 12 }}><strong>Infrastructure 객체 노드 · production A/B</strong>
             <Button disabled={busy} onClick={() => run()}>성능 비교 실행</Button>
-            <Switch checked={view === 'objects-pilot'} disabled={busy} checkedChildren="객체형" unCheckedChildren="카드형"
-                onChange={checked => setView(checked ? 'objects-pilot' : 'cards')} />
+            <Switch checked={view !== 'cards'} disabled={busy} checkedChildren="객체형" unCheckedChildren="카드형"
+                onChange={checked => setView(checked ? objectView : 'cards')} />
             <Button disabled={busy} onClick={() => ref.current?.zoomFit()}>화면 맞춤</Button>
             <span role="status">{status}</span><span data-selection={selected}>선택: {selected || '없음'}</span></Space>
         <Topology key={epoch} ref={ref} className="object-pilot-topology" resourceDataEnabled={false}

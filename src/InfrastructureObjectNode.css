@@ -10,6 +10,10 @@
 .infrastructure-object-node__kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--topology-object-muted, #63748d); font-size: 22px; line-height: 32px; }
 .infrastructure-object-node .topology-object-status { margin: 0; font-size: 22px; line-height: 30px; padding: 0 6px; }
 .infrastructure-object-node__meta > .topology-card-tooltip-anchor { flex-shrink: 0; }
+.infrastructure-object-node__group { display: flex; justify-content: space-between; gap: 8px; font-size: 20px; line-height: 24px; color: var(--topology-object-muted, #63748d); }
+.infrastructure-object-node__group strong { font-weight: 600; color: var(--topology-object-text, #25334b); }
+.topology-scene .node-infrastructure-object.node-group-card > .node-card-bg { stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.topology-scene .node-infrastructure-object.node-group-card.node-selected > .node-card-bg { stroke-dasharray: none; }
 /* Status lives in the badge. Only actual selection paints the blue rim. */
 .topology-scene .node-infrastructure-object > .node-card-bg { filter: none; }
 .topology-scene .node-infrastructure-object.node-selected > .node-card-bg {

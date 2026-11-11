@@ -8,7 +8,7 @@ import { TOPOLOGY_TOOLTIP_DISMISS_EVENT } from './TopologyTooltipAnchor'
 import './TopologyHoverPreview.css'
 
 export interface TopologyHoverPreviewCard {
-    id: string; model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string; compact?: boolean
+    id: string; model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string; compact?: boolean; sourceWidth?: number
 }
 interface Props { getZoom: () => number; onInspect: (id: string) => void }
 interface State { card?: TopologyHoverPreviewCard; anchor?: DOMRect; source?: DOMRect; tokens?: React.CSSProperties; viewport?: { width: number; height: number } }
@@ -185,7 +185,7 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
                 style={{ ...tokens, left: source.left - 1, top: source.top - 1, width: source.width + 2, height: source.height + 2,
                     // SVG cards use rx=14 scene units. Follow their projected
                     // corners, adding only the screen-space rim's outset.
-                    borderRadius: 14 * source.width / card.model.width + 1 }} />}
+                    borderRadius: 14 * source.width / (card.sourceWidth || card.model.width) + 1 }} />}
             <div ref={this.element} className="netdive-ant-theme topology-hover-preview"
             role="button" tabIndex={0} aria-label={`${card.model.name} 상세 보기 미리보기`}
             style={{ ...tokens, ...position, width, maxHeight: Math.max(1, window.innerHeight - position.top - 8) }}

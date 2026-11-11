@@ -342,7 +342,10 @@ export const topologyNodePresentation = (node: Node, options: {
     const group = !!options.group || namespaceSummary || (type === 'namespace' && (node.children || []).length > 0)
     const kubernetes = String(data.Manager || '').toLowerCase() === 'k8s'
     const namespace = String(read(data, ['Namespace', 'namespace', 'K8s.Namespace', 'K8s.Extra.ObjectMeta.Namespace', 'K8s.Extra.metadata.namespace']) || '')
-    const kind = (!kubernetes ? topologyLayerKind(node.getWeight?.()) : undefined)
+    // A VM interface may inherit its owner's layout weight. That weight is a
+    // placement hint, not the interface's resource type.
+    const kind = (!kubernetes && isVMInterface(node) ? '가상 NIC' : undefined)
+        || (!kubernetes ? topologyLayerKind(node.getWeight?.()) : undefined)
         || kinds[String(data.GroupType || type).toLowerCase()] || String(data.GroupType || data.Type || '리소스')
     const lines = options.name.split('\n').filter(Boolean)
     const rawName = String(data.Name || '')

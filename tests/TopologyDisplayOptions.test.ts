@@ -53,14 +53,14 @@ describe('Topology display options interactions', () => {
         const { panel, refreshes } = displayOptionsProbe()
         panel.state.isInfrastructurePanelOpen = true
         for (const checked of [true, false]) {
-            findElement(panel.renderTopologyDisplayOptions({}), 'checkbox', '간결한 객체 노드 (시범)').props.onChange({ target: { checked } })
-            assert.equal(panel.state.infrastructureObjectPilot, checked)
+            findElement(panel.renderTopologyDisplayOptions({}), 'checkbox', '간결한 객체 노드').props.onChange({ target: { checked } })
+            assert.equal(panel.state.infrastructureObjectNodes, checked)
             assert.equal(panel.state.topologyDisplayOptions.hideDownNodes, false)
             assert.equal(panel.state.isInfrastructurePanelOpen, true)
         }
         assert.equal(refreshes(), 0)
         panel.isKubernetesLayerActive = () => true
-        assert.equal(findElement(panel.renderTopologyDisplayOptions({}), 'checkbox', '간결한 객체 노드 (시범)'), undefined)
+        assert.equal(findElement(panel.renderTopologyDisplayOptions({}), 'checkbox', '간결한 객체 노드'), undefined)
     })
     it('preserves topology side panels when interacting with the network trigger or search popup', () => {
         for (const selector of ['data-netdive-network-view', 'mold-network-view-popover', 'data-netdive-search', 'ant-select-dropdown']) {

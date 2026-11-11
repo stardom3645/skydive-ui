@@ -334,7 +334,7 @@ const saveTopologyDisplayOptions = (options: TopologyDisplayOptions) => {
 }
 
 interface State {
-  infrastructureObjectPilot: boolean
+  infrastructureObjectNodes: boolean
   infrastructureVMLayout: InfrastructureVMLayoutMode
   infrastructureVMLayoutResult?: { wrappedVMs: number; rowCount: number; reason: string }
   moldNetworkFocusID?: string
@@ -624,7 +624,7 @@ class App extends React.Component<Props, State> {
     super(props)
 
     this.state = {
-      infrastructureObjectPilot: false,
+      infrastructureObjectNodes: false,
       infrastructureVMLayout: 'compact',
       isContextMenuOn: "none",
       contextMenuX: 0,
@@ -4130,8 +4130,8 @@ class App extends React.Component<Props, State> {
             onChange={() => this.cycleConnectionDisplay()}>연결 표시</AntCheckbox>
         </Tooltip>
         {!this.isKubernetesLayerActive() && <React.Fragment>
-          <AntCheckbox checked={this.state.infrastructureObjectPilot}
-            onChange={event => this.setState({ infrastructureObjectPilot: event.target.checked })}>간결한 객체 노드 (시범)</AntCheckbox>
+          <AntCheckbox checked={this.state.infrastructureObjectNodes}
+            onChange={event => this.setState({ infrastructureObjectNodes: event.target.checked })}>간결한 객체 노드</AntCheckbox>
           <InfrastructureVMLayoutControl inline value={this.state.infrastructureVMLayout} result={this.state.infrastructureVMLayoutResult}
             onChange={infrastructureVMLayout => this.setState({ infrastructureVMLayout })} />
           <AntCheckbox checked={this.state.topologyDisplayOptions.hideDownNodes}
@@ -6256,7 +6256,7 @@ class App extends React.Component<Props, State> {
               vmNetworkMap={this.state.vmNetworkMap}
               moldNetworkFocusID={this.isKubernetesLayerActive() ? undefined : this.state.moldNetworkFocusID}
               infrastructureVMLayout={this.isKubernetesLayerActive() ? 'linear' : this.state.infrastructureVMLayout}
-              infrastructureNodeView={this.state.infrastructureObjectPilot ? 'objects-pilot' : 'cards'}
+              infrastructureNodeView={this.state.infrastructureObjectNodes ? 'objects' : 'cards'}
               onInfrastructureVMLayoutResult={infrastructureVMLayoutResult => this.setState({ infrastructureVMLayoutResult })}
               resourceSession={this.props.session}
               resourceDataEnabled={!this.state.isTimetravelOpen && !this.state.timeContext}

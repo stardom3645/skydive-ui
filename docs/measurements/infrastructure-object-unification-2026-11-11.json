@@ -1,0 +1,589 @@
+{
+  "date": "2026-11-11",
+  "baselineCommit": "7a629c8",
+  "branch": "codex/infrastructure-object-unification",
+  "default": "cards",
+  "environment": {
+    "viewport": [
+      1618,
+      765
+    ],
+    "graphHeight": 720,
+    "node": "25.9.0",
+    "fixture": "extended production InfrastructureObjectPilot.tsx; same data in every variant; backend and network excluded",
+    "rounds": 3,
+    "order": [
+      "cards",
+      "objects-pilot",
+      "objects"
+    ],
+    "limitation": "Sequential variant order; warm browser caches; intermittent ~1000ms RAF scheduling delays. CPU excludes compositor/GPU. FPS not established."
+  },
+  "dependenciesChanged": false,
+  "testComparison": {
+    "beforePassing": 1176,
+    "afterPassing": 1179,
+    "beforeFailures": 19,
+    "afterFailures": 19,
+    "existingFailures": [
+      "Connected resource popover wraps long names and shows the full-name tooltip outside the scrollable overlay:",
+      "DataNormalizer #normalize() should have flatten the data:",
+      "Infrastructure summary panel density uses an infrastructure-only compact variant for the four KPI cards:",
+      "Infrastructure summary panel density uses a three-column overview grid while preserving the per-host two-column grid:",
+      "Kubernetes detail UI contract keeps the cluster and node panels on canonical shared components:",
+      "Kubernetes detail UI contract keeps node information hierarchy and workload exploration compact:",
+      "Kubernetes detail UI contract uses the shared operational hierarchy for cluster warning and error states:",
+      "Kubernetes detail UI contract uses shared object status and canonical direct-child summaries on topology cards:",
+      "Kubernetes detail UI contract keeps stopped Mold clusters visible but suppresses their Kubernetes descendants:",
+      "Kubernetes detail UI contract keeps node accuracy rules on shared presentation contracts:",
+      "Kubernetes detail UI contract keeps the namespace panel on the cluster and node shared detail grammar:",
+      "Kubernetes detail UI contract keeps StatefulSet detail on shared long-value, resource and relationship grammar:",
+      "Kubernetes detail UI contract keeps all shared Kubernetes detail typography on the 11px semantic floor:",
+      "Kubernetes relationship coverage and version guarantees shows unknown relationship, not Pod zero, when the ReplicaSet collector is omitted:",
+      "Kubernetes relationship coverage and version guarantees resolves a collected UID owner chain, counts current Pods, and preserves legitimate zero:",
+      "Every Netdive verdict exposes its criteria audits every production operational summary, including the independent Cluster implementation:",
+      "Operational panel shared visual contract builds event history with the same shared panel grammar as Kubernetes collection:",
+      "Operational panel shared visual contract keeps the event table within the viewport beside the labeled navigation rail:",
+      "Topology context menu contract keeps context actions capability-based and restores focus:"
+    ],
+    "newFailures": []
+  },
+  "performance": [
+    {
+      "mode": "cards",
+      "userVMs": 30,
+      "samples": 3,
+      "loadMs": {
+        "median": 3550.2000000476837,
+        "min": 3308.7999999523163,
+        "max": 3554.600000143051
+      },
+      "zoomCpuMs": {
+        "median": 217.10000014305115,
+        "min": 188.20000004768372,
+        "max": 220.5
+      },
+      "panCpuMs": {
+        "median": 29,
+        "min": 28.59999990463257,
+        "max": 29.40000009536743
+      },
+      "renderMs": {
+        "median": 43.5,
+        "min": 39.19999980926514,
+        "max": 51.19999980926514
+      },
+      "rendered": 104,
+      "compact": 0,
+      "domElements": 4723,
+      "sceneBounds": {
+        "width": 7336,
+        "height": 7138.5
+      },
+      "dataHash": "821a3852",
+      "dimensionsHash": "9b6c3d74"
+    },
+    {
+      "mode": "cards",
+      "userVMs": 60,
+      "samples": 3,
+      "loadMs": {
+        "median": 9555.800000190735,
+        "min": 9495.399999856949,
+        "max": 9566.299999952316
+      },
+      "zoomCpuMs": {
+        "median": 246.90000009536743,
+        "min": 218,
+        "max": 256.59999990463257
+      },
+      "panCpuMs": {
+        "median": 47.200000047683716,
+        "min": 46.799999952316284,
+        "max": 48.40000009536743
+      },
+      "renderMs": {
+        "median": 49.89999985694885,
+        "min": 45.5,
+        "max": 59
+      },
+      "rendered": 164,
+      "compact": 0,
+      "domElements": 7693,
+      "sceneBounds": {
+        "width": 7336,
+        "height": 9577.5
+      },
+      "dataHash": "dc21b9ef",
+      "dimensionsHash": "e1add8e6"
+    },
+    {
+      "mode": "cards",
+      "userVMs": 100,
+      "samples": 3,
+      "loadMs": {
+        "median": 26172,
+        "min": 25603.5,
+        "max": 30231
+      },
+      "zoomCpuMs": {
+        "median": 379.2999999523163,
+        "min": 359.7999999523163,
+        "max": 441.7000000476837
+      },
+      "panCpuMs": {
+        "median": 84.09999990463257,
+        "min": 82.5,
+        "max": 92.19999980926514
+      },
+      "renderMs": {
+        "median": 61.5,
+        "min": 57.200000047683716,
+        "max": 67.59999990463257
+      },
+      "rendered": 244,
+      "compact": 0,
+      "domElements": 11653,
+      "sceneBounds": {
+        "width": 7336,
+        "height": 12829.5
+      },
+      "dataHash": "94114e4c",
+      "dimensionsHash": "46a6f8be"
+    },
+    {
+      "mode": "objects-pilot",
+      "userVMs": 30,
+      "samples": 3,
+      "loadMs": {
+        "median": 2626.899999856949,
+        "min": 2580.7999999523163,
+        "max": 2970.9000000953674
+      },
+      "zoomCpuMs": {
+        "median": 190.5,
+        "min": 121.59999990463257,
+        "max": 230.90000009536743
+      },
+      "panCpuMs": {
+        "median": 20.600000143051147,
+        "min": 20.299999952316284,
+        "max": 28
+      },
+      "renderMs": {
+        "median": 5.599999904632568,
+        "min": 4.599999904632568,
+        "max": 6.299999952316284
+      },
+      "rendered": 104,
+      "compact": 90,
+      "domElements": 2956,
+      "sceneBounds": {
+        "width": 7744,
+        "height": 5792.5
+      },
+      "dataHash": "821a3852",
+      "dimensionsHash": "3711b49e"
+    },
+    {
+      "mode": "objects-pilot",
+      "userVMs": 60,
+      "samples": 3,
+      "loadMs": {
+        "median": 9017.099999904633,
+        "min": 8300,
+        "max": 10041.799999952316
+      },
+      "zoomCpuMs": {
+        "median": 184.59999990463257,
+        "min": 156.40000009536743,
+        "max": 224.20000004768372
+      },
+      "panCpuMs": {
+        "median": 26.899999856948853,
+        "min": 26.59999990463257,
+        "max": 27.200000047683716
+      },
+      "renderMs": {
+        "median": 8.5,
+        "min": 7.799999952316284,
+        "max": 9
+      },
+      "rendered": 164,
+      "compact": 150,
+      "domElements": 4426,
+      "sceneBounds": {
+        "width": 7744,
+        "height": 6818.5
+      },
+      "dataHash": "dc21b9ef",
+      "dimensionsHash": "c62970de"
+    },
+    {
+      "mode": "objects-pilot",
+      "userVMs": 100,
+      "samples": 3,
+      "loadMs": {
+        "median": 33413.299999952316,
+        "min": 20364.599999904633,
+        "max": 41025.700000047684
+      },
+      "zoomCpuMs": {
+        "median": 263.5,
+        "min": 238.29999995231628,
+        "max": 267.5
+      },
+      "panCpuMs": {
+        "median": 36.700000047683716,
+        "min": 36.60000014305115,
+        "max": 36.80000019073486
+      },
+      "renderMs": {
+        "median": 13,
+        "min": 12.399999856948853,
+        "max": 13.200000047683716
+      },
+      "rendered": 244,
+      "compact": 230,
+      "domElements": 6386,
+      "sceneBounds": {
+        "width": 7744.000000000002,
+        "height": 8357.5
+      },
+      "dataHash": "94114e4c",
+      "dimensionsHash": "d8253ace"
+    },
+    {
+      "mode": "objects",
+      "userVMs": 30,
+      "samples": 3,
+      "loadMs": {
+        "median": 2283.0999999046326,
+        "min": 2257.0999999046326,
+        "max": 2310.0999999046326
+      },
+      "zoomCpuMs": {
+        "median": 167.70000004768372,
+        "min": 146.59999990463257,
+        "max": 177.60000014305115
+      },
+      "panCpuMs": {
+        "median": 18.90000009536743,
+        "min": 18.399999856948853,
+        "max": 19.59999990463257
+      },
+      "renderMs": {
+        "median": 5.3999998569488525,
+        "min": 4.200000047683716,
+        "max": 6
+      },
+      "rendered": 104,
+      "compact": 104,
+      "domElements": 2815,
+      "sceneBounds": {
+        "width": 7424,
+        "height": 4574.5
+      },
+      "dataHash": "821a3852",
+      "dimensionsHash": "36be5fe9"
+    },
+    {
+      "mode": "objects",
+      "userVMs": 60,
+      "samples": 3,
+      "loadMs": {
+        "median": 6779.200000047684,
+        "min": 6774.700000047684,
+        "max": 7021.700000047684
+      },
+      "zoomCpuMs": {
+        "median": 185.10000014305115,
+        "min": 172,
+        "max": 201.70000004768372
+      },
+      "panCpuMs": {
+        "median": 25,
+        "min": 24.899999856948853,
+        "max": 25.399999856948853
+      },
+      "renderMs": {
+        "median": 7.6000001430511475,
+        "min": 5.8999998569488525,
+        "max": 9.5
+      },
+      "rendered": 164,
+      "compact": 164,
+      "domElements": 4285,
+      "sceneBounds": {
+        "width": 7424,
+        "height": 5600.5
+      },
+      "dataHash": "dc21b9ef",
+      "dimensionsHash": "c3ce9975"
+    },
+    {
+      "mode": "objects",
+      "userVMs": 100,
+      "samples": 3,
+      "loadMs": {
+        "median": 16474.39999985695,
+        "min": 16410,
+        "max": 17083.799999952316
+      },
+      "zoomCpuMs": {
+        "median": 258.89999985694885,
+        "min": 244,
+        "max": 284.2000000476837
+      },
+      "panCpuMs": {
+        "median": 39.10000014305115,
+        "min": 33.799999952316284,
+        "max": 40.40000009536743
+      },
+      "renderMs": {
+        "median": 12.099999904632568,
+        "min": 11.799999952316284,
+        "max": 15.100000143051147
+      },
+      "rendered": 244,
+      "compact": 244,
+      "domElements": 6245,
+      "sceneBounds": {
+        "width": 7424,
+        "height": 7139.5
+      },
+      "dataHash": "94114e4c",
+      "dimensionsHash": "81979bcd"
+    }
+  ],
+  "geometry": {
+    "performanceScenes": 27,
+    "overlaps": 0,
+    "trafficEndpointErrors": 0,
+    "hierarchyEndpointErrors": 0,
+    "contentBoundsMismatch": 0,
+    "allDataHashesMatchByCount": true,
+    "scaleAndRollbackScenes": 16,
+    "scales": [
+      0.1,
+      0.2,
+      0.55,
+      1
+    ],
+    "scaleAudit": {
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0,
+      "hierarchyEndpointErrors": 0
+    },
+    "selectionSurvivesAllModesAndScales": true,
+    "cardRollback": [
+      {
+        "userVMs": 30,
+        "coordinatesEqual": true,
+        "pathGeometryEqualIgnoringSelectionClasses": true
+      },
+      {
+        "userVMs": 100,
+        "coordinatesEqual": true,
+        "pathGeometryEqualIgnoringSelectionClasses": true
+      }
+    ]
+  },
+  "relations": {
+    "totalNodes": 1225,
+    "totalEdges": 2796,
+    "infrastructureNodes": 713,
+    "infrastructureEdges": 1787,
+    "types": {
+      "libvirt": 177,
+      "device": 63,
+      "tuntap": 269,
+      "vlan": 82,
+      "bridge": 95,
+      "internal": 1,
+      "switchport": 9,
+      "ovsport": 9,
+      "openvswitch": 1,
+      "host": 3,
+      "switch": 1,
+      "dummy": 2,
+      "ovsbridge": 1
+    },
+    "relations": {
+      "ownership": 709,
+      "vlayer2": 291,
+      "vownership": 290,
+      "layer2": 497
+    },
+    "missingEndpoints": 0,
+    "selfEdges": 0,
+    "duplicateInfraRelations": 0,
+    "reversedInfraRelations": 0,
+    "physicalAndVirtualOwnershipChildren": 290,
+    "unknown": {
+      "bridge -> dummy: layer2": 2
+    }
+  },
+  "audit": {
+    "D3Advisories": [],
+    "remaining": {
+      "info": 0,
+      "low": 4,
+      "moderate": 16,
+      "high": 35,
+      "critical": 5,
+      "total": 60
+    }
+  },
+  "liveValidation": {
+    "interactions": {
+      "zoomChanged": true,
+      "dragChanged": true,
+      "hover": {
+        "legacyCard": true,
+        "metrics": 4
+      },
+      "hostDetailResourceTab": true,
+      "hostDetailDiagnosticTab": true,
+      "rollbackPreserved": true,
+      "vmDetail": true,
+      "compactGroupsRendered": true
+    },
+    "groups": {
+      "groupSearch": true,
+      "routerDetail": true
+    },
+    "connections": {
+      "counts": [
+        2,
+        17,
+        2
+      ],
+      "positionsUnchanged": true,
+      "audit": {
+        "rendered": 14,
+        "compact": 14,
+        "groups": 5,
+        "types": {
+          "switch": 1,
+          "host": 3,
+          "device": 1,
+          "bridge": 3,
+          "vlan": 1,
+          "tuntap": 1,
+          "libvirt": 3,
+          "dummy": 1
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      }
+    },
+    "fullScene": {
+      "rendered": 740,
+      "compact": 740,
+      "groups": 25,
+      "types": {
+        "switch": 1,
+        "host": 3,
+        "device": 66,
+        "bridge": 98,
+        "vlan": 85,
+        "libvirt": 183,
+        "tuntap": 277,
+        "ovsport": 10,
+        "dummy": 2,
+        "switchport": 12,
+        "openvswitch": 1,
+        "ovsbridge": 1,
+        "internal": 1
+      },
+      "overlaps": 0,
+      "detached": 0,
+      "contentMismatch": 0,
+      "hierarchyPaths": 847,
+      "hierarchyEndpointErrors": 0,
+      "selected": 1
+    },
+    "existingFrontendAdditionalPorts": 2,
+    "fullSceneLayoutDiagnostics": {
+      "objects": {
+        "mode": "objects",
+        "rendered": 740,
+        "compact": 740,
+        "reason": "obstacles",
+        "wrappedVMs": 0,
+        "rowCount": 1,
+        "before": {
+          "width": 93487.55555555556,
+          "height": 4958.5,
+          "fitScale": 0.00950447356035503,
+          "overlaps": 0,
+          "crossings": 7418,
+          "cardHits": 4543
+        },
+        "after": {
+          "width": 93487.55555555556,
+          "height": 4958.5,
+          "fitScale": 0.00950447356035503,
+          "overlaps": 0,
+          "crossings": 7418,
+          "cardHits": 4543
+        }
+      },
+      "cards": {
+        "mode": "cards",
+        "rendered": 740,
+        "compact": 0,
+        "reason": "obstacles",
+        "wrappedVMs": 0,
+        "rowCount": 1,
+        "before": {
+          "width": 136121,
+          "height": 8174,
+          "fitScale": 0.006527648195355603,
+          "overlaps": 0,
+          "crossings": 6903,
+          "cardHits": 8499
+        },
+        "after": {
+          "width": 136121,
+          "height": 8174,
+          "fitScale": 0.006527648195355603,
+          "overlaps": 0,
+          "crossings": 6903,
+          "cardHits": 8499
+        }
+      }
+    },
+    "groupPreview": {
+      "groupPreview": true,
+      "legacyCard": true,
+      "selectedCCVM": true
+    },
+    "problemNavigation": {
+      "problemNavigation": true,
+      "kubernetesCompactNodes": 0,
+      "logTab": true,
+      "yamlTab": true,
+      "yamlLoaded": true,
+      "infrastructureReturn": true
+    },
+    "logsBody": "Not available: selected Pod has no container information",
+    "yamlBody": "Loaded real resource YAML successfully",
+    "individualPreviewAfterKubernetesReturn": true,
+    "finalCardRollbackPreservedSelectionAndDetail": true,
+    "finalScreenshot": "out/infrastructure-phase2/live-final-preview.png"
+  },
+  "defaultDecision": {
+    "value": "cards",
+    "reason": "All-type rendering works; actual 740-node scene still falls back with obstacles and fits at the 2% minimum. Stable foreground FPS is not established.",
+    "followup": [
+      "Reproduce real complex Compact obstacles fallback with representative data",
+      "Improve existing placement while keeping obstacle safety",
+      "Measure foreground frames on a stable browser",
+      "Classify and resolve existing 19 test failures separately"
+    ]
+  }
+}

@@ -4,30 +4,53 @@ import type { TopologyNodePresentation } from './TopologyNodePresentation'
 import { TopologyObjectStatusBadge, TopologyTypeIcon } from './TopologyNodeCard'
 import './InfrastructureObjectNode.css'
 
-export type InfrastructureNodeView = 'cards' | 'objects-pilot'
+export type InfrastructureNodeView = 'cards' | 'objects-pilot' | 'objects'
 export const INFRASTRUCTURE_OBJECT_SIZE = { width: 360, height: 112 }
+export const INFRASTRUCTURE_OBJECT_GROUP_SIZE = { width: 360, height: 144 }
+export const infrastructureObjectNodeSize = (group = false) => group ? INFRASTRUCTURE_OBJECT_GROUP_SIZE : INFRASTRUCTURE_OBJECT_SIZE
 const pilotTypes = new Set(['host', 'libvirt', 'device', 'nic', 'interface', 'port', 'bond',
     'bridge', 'ovsbridge', 'openvswitch', 'ovsport', 'vlan', 'tun', 'tap', 'tuntap', 'veth'])
 
-/** Deliberately excludes groups, physical switches and Kubernetes in phase one. */
+/** Keep the phase-one scope reproducible; the complete view covers all infra types. */
 export const infrastructureObjectNodeEnabled = (node: Node, group: boolean, view?: InfrastructureNodeView) =>
-    view === 'objects-pilot' && !group && !node.data?.IsTopologyGroup
-    && String(node.data?.Manager || '').toLowerCase() !== 'k8s'
-    && pilotTypes.has(String(node.data?.Type || '').toLowerCase())
+    !['k8s', 'kubernetes'].includes(String(node.data?.Manager || '').toLowerCase())
+    && (view === 'objects' || (view === 'objects-pilot' && !group && !node.data?.IsTopologyGroup
+        && pilotTypes.has(String(node.data?.Type || '').toLowerCase())))
+
+type Identity = Pick<TopologyNodePresentation, 'name' | 'kind' | 'status'>
+    & Partial<Pick<TopologyNodePresentation, 'group' | 'children' | 'expanded' | 'fullyExpanded' | 'lldpDiscoveryCount'>>
+
+/** A group has no independently collected health. Reuse the existing direct-child
+ * counts; zero findings must never turn unknown collection into a healthy group. */
+export const infrastructureObjectNodeStatus = (model: Identity): TopologyNodePresentation['status'] => {
+    if (!model.group) return model.status
+    if (model.lldpDiscoveryCount !== undefined) return { tone: 'unknown', label: 'LLDP 발견',
+        description: '직전 하위 포트의 LLDP 발견 정보입니다. 현재 Up/Down이나 정상 동작 여부를 뜻하지 않습니다.' }
+    const critical = model.children?.critical || 0, warning = model.children?.warning || 0
+    return { tone: critical ? 'critical' : warning ? 'warning' : 'unknown', label: `하위 이상 ${critical + warning}`,
+        description: `기존 직전 하위 자원 집계: 장애 ${critical}, 주의 ${warning}. 그룹 자체의 운영 상태나 수집 완전성을 뜻하지 않습니다.` }
+}
 
 /** Only the canvas identity changes; the full model remains available to the preview. */
 export const InfrastructureObjectNode = React.memo(({ model, icon, iconClass, href }: {
-    model: Pick<TopologyNodePresentation, 'name' | 'kind' | 'status'>; icon: string; iconClass?: string; href?: string
-}) => <foreignObject className="topology-object-foreign" x={-INFRASTRUCTURE_OBJECT_SIZE.width / 2}
-    y={-INFRASTRUCTURE_OBJECT_SIZE.height / 2} {...INFRASTRUCTURE_OBJECT_SIZE}>
-    <article className="infrastructure-object-node" aria-label={`${model.kind}: ${model.name} · ${model.status.label}`}>
+    model: Identity; icon: string; iconClass?: string; href?: string
+}) => {
+    const size = infrastructureObjectNodeSize(!!model.group), status = infrastructureObjectNodeStatus(model)
+    const expansion = model.fullyExpanded ? '전체 펼침' : model.expanded ? '일부 펼침' : '접힘'
+    return <foreignObject className="topology-object-foreign" x={-size.width / 2} y={-size.height / 2} {...size}>
+    <article className={`infrastructure-object-node ${model.group ? 'is-group' : ''}`}
+        aria-label={`${model.kind}: ${model.name} · ${status.label}`}>
         <div className="infrastructure-object-node__identity" title={model.name}>
             <TopologyTypeIcon icon={icon} iconClass={iconClass} href={href} />
             <strong>{model.name}</strong>
         </div>
         <div className="infrastructure-object-node__meta">
             <span className="infrastructure-object-node__kind" title={model.kind}>{model.kind}</span>
-            <TopologyObjectStatusBadge status={model.status} />
+            <TopologyObjectStatusBadge status={status} />
         </div>
+        {model.group && <div className="infrastructure-object-node__group" aria-label={`직접 하위 ${model.children?.total || 0}개 · ${expansion}`}>
+            <span>직접 하위 <strong>{model.children?.total || 0}</strong>개</span><span>{expansion}</span>
+        </div>}
     </article>
-</foreignObject>)
+</foreignObject>
+})

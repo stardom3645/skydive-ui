@@ -3,23 +3,24 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as ts from 'typescript'
 import * as vm from 'vm'
-import { topologyCardDimensions } from '../src/TopologyNodePresentation'
+import { topologyCardDimensions, topologyNodePresentation } from '../src/TopologyNodePresentation'
 import { topologyCardEdge } from '../src/TopologyEdgePresentation'
 
 const source = fs.readFileSync(path.resolve(__dirname, '../src/InfrastructureObjectNode.tsx'), 'utf8')
 const ast = ts.createSourceFile('Object.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const declarations = ast.statements.filter(ts.isVariableStatement).filter(statement =>
-    statement.declarationList.declarations.some(d => ['pilotTypes', 'INFRASTRUCTURE_OBJECT_SIZE', 'infrastructureObjectNodeEnabled'].includes(d.name.getText(ast))))
+    statement.declarationList.declarations.some(d => ['pilotTypes', 'INFRASTRUCTURE_OBJECT_SIZE', 'INFRASTRUCTURE_OBJECT_GROUP_SIZE', 'infrastructureObjectNodeSize', 'infrastructureObjectNodeEnabled', 'infrastructureObjectNodeStatus'].includes(d.name.getText(ast))))
     .map(s => s.getText(ast).replace(/^export /, '')).join('\n')
 const topology = ts.createSourceFile('Topology.tsx', fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const component = topology.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
 const names = ['usesInfrastructureObjectNode', 'topologyLayoutCardWidth', 'topologyLayoutCardHeight', 'componentDidUpdate']
 const methods = component.members.filter(m => m.name && names.includes(m.name.getText(topology))).map(m => m.getText(topology)).join('\n')
 function graph() {
-    const context: any = { topologyCardDimensions, WrapperType: { Group: 3 } }
+    const context: any = { topologyCardDimensions, WrapperType: { Group: 3, Hidden: 2 } }
     vm.createContext(context)
-    vm.runInContext(ts.transpile(`${declarations}\nclass Graph { ${methods} }; this.Graph = Graph`, { target: ts.ScriptTarget.ES2018 }), context)
+    vm.runInContext(ts.transpile(`${declarations}\nclass Graph { ${methods} }; this.Graph = Graph; this.status = infrastructureObjectNodeStatus`, { target: ts.ScriptTarget.ES2018 }), context)
     const result = new context.Graph()
+    result.status = context.status
     Object.assign(result, { props: { infrastructureNodeView: 'objects-pilot' }, nodeTagActive: 'infrastructure',
         cardWidthCache: new WeakMap(), cardHeightCache: new WeakMap(), layerCardLayouts: new Map(),
         topologyNodeDisplayName: (n: any) => n.data.id, topologyCardNetworkSummary: () => undefined })
@@ -29,15 +30,60 @@ const node = (type: string, extra: any = {}, group = false): any => ({ data: { i
     wrapped: { id: type, data: { Type: type, Name: type, ...extra }, children: [], state: { expanded: false, selected: false } } } })
 
 describe('Infrastructure object pilot boundaries and geometry', () => {
+    it('labels a vNIC by its resource type even when it inherits its VM layout weight', () => {
+        for (const weight of [7060, 7070, 7080]) {
+            const nic = node('tuntap').data.wrapped
+            nic.parent = node('libvirt').data.wrapped; nic.getWeight = () => weight
+            assert.equal(topologyNodePresentation(nic, { name: 'vnet0' }).kind, '가상 NIC')
+        }
+    })
+    it('unifies every infrastructure type and group while excluding Kubernetes, hidden wrappers and the root', () => {
+        const g = graph(); g.props.infrastructureNodeView = 'objects'
+        for (const type of ['switch', 'switchport', 'host', 'libvirt', 'device', 'bond', 'vlan', 'bridge', 'ovsbridge',
+            'tun', 'tuntap', 'ovsport', 'internal', 'dummy', 'future-resource']) {
+            for (const group of [false, true]) {
+                const n = node(type, {}, group), before = JSON.stringify(n)
+                assert.equal(g.usesInfrastructureObjectNode(n), true)
+                assert.equal(g.topologyLayoutCardWidth(n), 360)
+                assert.equal(g.topologyLayoutCardHeight(n), group ? 144 : 112)
+                n.data.wrapped.state.expanded = true; n.data.wrapped.state.groupFullSize = true
+                assert.equal(g.topologyLayoutCardHeight(n), group ? 144 : 112)
+                n.data.wrapped.state.expanded = false; delete n.data.wrapped.state.groupFullSize
+                assert.equal(JSON.stringify(n), before)
+                for (const manager of ['k8s', 'K8S', 'kubernetes']) assert.equal(g.usesInfrastructureObjectNode(node(type, { Manager: manager }, group)), false)
+            }
+        }
+        const hidden = node('host'); hidden.data.type = 2
+        assert.equal(g.usesInfrastructureObjectNode(hidden), false)
+        const root = node('host'); g.root = root.data.wrapped
+        assert.equal(g.usesInfrastructureObjectNode(root), false)
+        g.nodeTagActive = 'kubernetes'
+        assert.equal(g.usesInfrastructureObjectNode(node('host')), false)
+    })
+    it('keeps group findings separate from actual object health and LLDP discovery', () => {
+        const g = graph(), status = { tone: 'normal', label: '이상 없음', description: 'collected' }
+        assert.strictEqual(g.status({ status }), status)
+        const group = { group: true, status, children: { total: 8, critical: 0, warning: 0, normal: 6, inactive: 2 } }
+        assert.equal(g.status(group).tone, 'unknown')
+        assert.equal(g.status(group).label, '하위 이상 0')
+        assert.equal(g.status({ ...group, children: { ...group.children, critical: 2, warning: 1 } }).label, '하위 이상 3')
+        assert.equal(g.status({ ...group, children: { ...group.children, critical: 2 } }).tone, 'critical')
+        assert.equal(g.status({ ...group, lldpDiscoveryCount: 8 }).label, 'LLDP 발견')
+        assert.equal(g.status({ ...group, lldpDiscoveryCount: 8 }).tone, 'unknown')
+    })
     it('relayouts once on view changes and retains the existing selection and group state', () => {
         const g = graph(), selected = node('host'), groups = new Map([['group', { expanded: true }]])
         selected.data.wrapped.state.selected = true
         let layouts = 0, dismissed = 0
         Object.assign(g, { groups, nodes: new Map([['host', selected.data.wrapped]]),
+            infrastructureCompactPlan: { rows: ['large-card-row'] }, infrastructureCompactKey: 'cards',
+            infrastructureCompactVMKey: 'cards-vms', infrastructureSceneLayout: { width: 1000 },
             relayoutInfrastructureVMs: () => layouts++, hoverPreview: { hide: () => dismissed++ } })
         g.componentDidUpdate({ ...g.props, infrastructureNodeView: 'cards' })
         assert.equal(layouts, 1); assert.equal(dismissed, 1)
         assert.strictEqual(g.groups, groups); assert.equal(g.nodes.get('host').state.selected, true)
+        assert.equal(g.infrastructureCompactPlan, undefined); assert.equal(g.infrastructureCompactKey, '')
+        assert.equal(g.infrastructureCompactVMKey, ''); assert.equal(g.infrastructureSceneLayout, undefined)
         g.componentDidUpdate({ ...g.props })
         assert.equal(layouts, 1); assert.equal(dismissed, 1)
     })
