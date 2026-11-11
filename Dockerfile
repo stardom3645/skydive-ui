@@ -9,6 +9,7 @@ COPY package.json /usr/src/skydive-ui
 COPY package-lock.json /usr/src/skydive-ui
 COPY tsconfig.json /usr/src/skydive-ui
 COPY webpack.config.js /usr/src/skydive-ui
+COPY scripts /usr/src/skydive-ui/scripts
 COPY assets /usr/src/skydive-ui/assets
 COPY src /usr/src/skydive-ui/src
 COPY entry.sh /usr/src/skydive-ui

@@ -1,5 +1,7 @@
 # Netdive D3 의존성 점검 (2026-11-11)
 
+> 후속 보안 작업에서 d3-color 취약점을 해결했다. 이 문서는 당시 점검 기록이며 현재 적용 상태는 [d3-color 보안 수정](D3_COLOR_SECURITY.md)을 참고한다.
+
 브랜치: `codex/d3-dependency-maintenance`. 선행 Infrastructure 시범 노드 작업과 기존 dist 변경은 보존했다. 이번 변경은 package.json/package-lock.json의 flextree 패치 및 timer 직접 의존성 선언이다. 그래프 엔진·객체/관계 구조·이벤트 핸들러·프로토콜·포트는 바꾸지 않았다.
 
 ## 실제 버전 및 적용 판단
