@@ -21,7 +21,7 @@ function initialSyncProbe() {
     const minScale = ast.statements.filter(ts.isVariableStatement).find(node =>
         node.declarationList.declarations.some(declaration => declaration.name.getText(ast) === 'topologyAutoFitMinScale'))!
         .getText(ast).replace('export ', '')
-    const surfaceClasses = new Map<string, boolean>()
+    const surfaceClasses = new Map<string, boolean>([['has-relation-focus', false]])
     const emptySelection: any = {
         selectAll: () => emptySelection,
         each: () => emptySelection,
@@ -41,7 +41,8 @@ function initialSyncProbe() {
     Object.assign(topology, {
         gNodes: emptySelection, gHieraLinks: emptySelection, gLinks: emptySelection,
         gLinkOverlays: emptySelection,
-        g: { classed: (name: string, active: boolean) => surfaceClasses.set(name, active) },
+        g: { node: () => ({ classList: { contains: (name: string) => !!surfaceClasses.get(name),
+            toggle: (name: string, active: boolean) => surfaceClasses.set(name, active) } }) },
         unpinNodes: () => undefined,
         updateLevelLabelActiveClass: () => undefined,
         renderTree: () => { renders++; topology.d3nodes = new Map() }

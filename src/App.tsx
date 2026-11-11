@@ -1,3 +1,4 @@
+import { TopologyMessageQueue } from './TopologyMessageQueue'
 import { TopologySearchEntry, topologySearchEntry, createTopologySearchIndex, normalizeTopologySearch } from './TopologySearch'
 import { MoldNetworkViewControl } from './MoldNetworkViewControl'
 import { InfrastructureVMLayoutControl } from './InfrastructureVMLayoutControl'
@@ -591,6 +592,7 @@ class App extends React.Component<Props, State> {
   filterInput: string
   customFilters: Array<Filter>
   private wsOnOpen: () => void
+  private topologyMessages?: TopologyMessageQueue
   private wsOnMessage: (msg: string) => void
   private wsOnClose: () => void
   private documentMouseDown: (event: MouseEvent) => void
@@ -742,7 +744,8 @@ class App extends React.Component<Props, State> {
     this.customFilters = new Array<Filter>()
 
     this.wsOnOpen = this.onWebSocketOpen.bind(this)
-    this.wsOnMessage = this.onWebSocketMessage.bind(this)
+    this.topologyMessages = new TopologyMessageQueue(message => this.onWebSocketMessage(message))
+    this.wsOnMessage = message => this.topologyMessages?.push(message)
     this.wsOnClose = this.onWebSocketClose.bind(this)
     this.documentMouseDown = this.onDocumentMouseDown.bind(this)
     this.kubernetesRequestSeq = 0
@@ -834,6 +837,7 @@ class App extends React.Component<Props, State> {
   }
 
   componentWillUnmount() {
+    this.topologyMessages?.dispose()
     this.unsubscribePodObservations?.()
     if (this.problemNavigationTimer !== undefined) window.clearTimeout(this.problemNavigationTimer)
     this.disposed = true
@@ -2593,6 +2597,8 @@ class App extends React.Component<Props, State> {
       obj["Time"] = this.state.wsContext.Time
     }
 
+    this.tc.beginTopologyLoad()
+    this.topologyMessages?.beforeNextPaint()
     // then reset the topology view and re-sync
     var msg = { "Namespace": "Graph", "Type": "SyncRequest", "Obj": obj }
     this.sendMessage(msg)
@@ -3521,7 +3527,7 @@ class App extends React.Component<Props, State> {
   }
 
   onTopologyZoomChange(zoom: number) {
-    this.currentTopologyZoom = Math.max(0.1, Math.min(1.5, zoom || 1))
+    this.currentTopologyZoom = Math.max(0.02, Math.min(1.5, zoom || 1))
     this.topologyZoomControls.current?.setZoom(this.currentTopologyZoom)
   }
 

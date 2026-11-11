@@ -1,9 +1,11 @@
 import { topologyCardEdge } from './TopologyEdgePresentation'
+import { centerTrafficCorridors } from './InfrastructureTrafficCorridors'
 import { separateVMInterfaceRoutes, verticalCurve } from './InfrastructureVMInterfaceRouting'
 import { separateInterfaceVLANRoutes } from './InfrastructureVLANRouting'
 import { coordinateBridgeArrivals } from './InfrastructureBridgeConvergenceRouting'
+import { coordinateBridgeCorridors, coordinateBridgeDepartures, spreadBridgeParallelLinks, roundTrafficDetour } from './InfrastructureBridgeFanRouting'
 import { CompactRoute, RoutingCard, RoutingEdge, RoutingRegion, routeCompactEdges,
-    compactRouteFromPoints, routeCardHits, sampleCardEdge, segmentHitsCard } from './InfrastructureCompactRouting'
+    compactRouteFromPoints, createRouteCardHitTest, sampleCardEdge, segmentHitsCard } from './InfrastructureCompactRouting'
 
 const routeLength = (route: CompactRoute) => route.points.slice(1).reduce((length, point, i) =>
     length + Math.hypot(point.x - route.points[i].x, point.y - route.points[i].y), 0)
@@ -194,12 +196,29 @@ export function routeInfrastructureTraffic(cards: RoutingCard[], edges: RoutingE
     preferred: Map<string, CompactRoute> = new Map(), regions: RoutingRegion[] = [], options: { smooth?: boolean } = {}): Map<string, CompactRoute> {
     const byID = new Map(cards.map(card => [card.id, card]))
     const routes = new Map<string, CompactRoute>()
-    const clear = (edge: RoutingEdge, route: CompactRoute) => !routeCardHits(edge, route.points, cards)
-        && !route.points.slice(1).some((point, index) => [byID.get(edge.sourceID)!, byID.get(edge.targetID)!]
-            .some(card => segmentHitsCard(route.points[index], point, { ...card, above: 0, below: 0 })))
-        && !regions.some(region => !region.nodeIDs.includes(edge.sourceID) && !region.nodeIDs.includes(edge.targetID)
-            && route.points.slice(1).some((point, index) => segmentHitsCard(route.points[index], point, region)))
-    bridgeFanRoutes(cards, edges, clear, regions, preferred).forEach((route, id) => routes.set(id, route))
+    const hitsCards = createRouteCardHitTest(cards.filter(card => card.width > 0 && card.height > 0))
+    const edgeTests = new Map<RoutingEdge, { bodies: ReturnType<typeof createRouteCardHitTest>; regions: ReturnType<typeof createRouteCardHitTest> }>()
+    const includeEndpoints: RoutingEdge = { id: '', sourceID: '', targetID: '' }
+    const clear = (edge: RoutingEdge, route: CompactRoute) => {
+        if (hitsCards(edge, route.points)) return false
+        let tests = edgeTests.get(edge)
+        if (!tests) {
+            tests = { bodies: createRouteCardHitTest([byID.get(edge.sourceID)!, byID.get(edge.targetID)!].map(card => ({ ...card, above: 0, below: 0 }))),
+                regions: createRouteCardHitTest(regions.filter(region => !region.nodeIDs.includes(edge.sourceID) && !region.nodeIDs.includes(edge.targetID))) }
+            edgeTests.set(edge, tests)
+        }
+        return !tests.bodies(includeEndpoints, route.points) && !tests.regions(includeEndpoints, route.points)
+    }
+    const fanRoutes = bridgeFanRoutes(cards, edges, clear, regions, preferred)
+    const center = (edge: RoutingEdge, route: CompactRoute) => centerTrafficCorridors(route,
+        [...cards.filter(card => card.id !== edge.sourceID && card.id !== edge.targetID),
+            ...regions.filter(region => !region.nodeIDs.includes(edge.sourceID) && !region.nodeIDs.includes(edge.targetID))],
+        candidate => clear(edge, candidate))
+    for (const edge of edges) {
+        const route = fanRoutes.get(edge.id)
+        if (route) fanRoutes.set(edge.id, center(edge, route))
+    }
+    fanRoutes.forEach((route, id) => routes.set(id, route))
     for (const edge of edges.slice().sort((a, b) => a.id.localeCompare(b.id))) {
         const source = byID.get(edge.sourceID), target = byID.get(edge.targetID)
         if (!source || !target || source.id === target.id) continue
@@ -233,7 +252,7 @@ export function routeInfrastructureTraffic(cards: RoutingCard[], edges: RoutingE
             const route = !preferCurve && baseline && baselineClear && routeLength(original) >= routeLength(baseline) ? baseline : original
             if (baseline?.trafficNodeID) route.trafficNodeID = baseline.trafficNodeID
             if (verticalPort) route.trafficNodeID = source.y > target.y ? source.id : target.id
-            routes.set(edge.id, route); continue
+            routes.set(edge.id, compactUnit ? route : center(edge, route)); continue
         }
         if (preferCurve && options.smooth !== false) {
             const smooth = smoothVerticalDetour(edge, source, target, cards, regions, clear)
@@ -261,7 +280,7 @@ export function routeInfrastructureTraffic(cards: RoutingCard[], edges: RoutingE
         for (const padding of [24, 8]) {
             for (let attempt = 0; attempt < 3 && !result; attempt++) {
                 for (const flip of [0, 1, 2, 3]) {
-                    const candidate = routeCompactEdges(Array.from(local.values()), [edge], [], regions, {
+                    let candidate = routeCompactEdges(Array.from(local.values()), [edge], [], regions, {
                         padding,
                         side: (card, other) => {
                             const reverse = flip & (card.id === source.id ? 1 : 2)
@@ -270,6 +289,7 @@ export function routeInfrastructureTraffic(cards: RoutingCard[], edges: RoutingE
                         }
                     })?.get(edge.id)
                     if (!candidate) continue
+                    if (!compactUnit) candidate = center(edge, candidate)
                     if (clear(edge, candidate)) {
                         if (!result || routeLength(candidate) < routeLength(result)) result = candidate
                         // Only expensive fan detours need all departure choices.
@@ -292,5 +312,17 @@ export function routeInfrastructureTraffic(cards: RoutingCard[], edges: RoutingE
     separateVMInterfaceRoutes(cards, edges, routes, preferred, clear)
     separateInterfaceVLANRoutes(cards, edges, routes, preferred, clear)
     coordinateBridgeArrivals(cards, edges, routes, preferred, clear)
+    if (options.smooth !== false) {
+        coordinateBridgeCorridors(cards, edges.filter(edge => !regions.some(region => preferred.has(edge.id)
+            && region.nodeIDs.includes(edge.sourceID) && region.nodeIDs.includes(edge.targetID))), routes, fanRoutes, clear)
+        coordinateBridgeDepartures(cards, edges, routes, clear)
+        spreadBridgeParallelLinks(cards, edges, routes, clear)
+        for (const edge of edges) {
+            const route = routes.get(edge.id)
+            // Preserve deliberately precomputed paths inside an ownership unit.
+            if (route && !regions.some(region => preferred.has(edge.id) && region.nodeIDs.includes(edge.sourceID) && region.nodeIDs.includes(edge.targetID)))
+                routes.set(edge.id, roundTrafficDetour(route, candidate => clear(edge, candidate)))
+        }
+    }
     return routes
 }

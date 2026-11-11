@@ -1,0 +1,23 @@
+.topology-hover-preview.netdive-ant-theme {
+    position: fixed;
+    min-height: 0;
+    z-index: 1050;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--ant-border-radius-lg, 8px);
+    box-shadow: var(--ant-box-shadow-secondary, 0 6px 24px rgba(31, 45, 65, .16));
+    cursor: pointer;
+}
+.topology-hover-preview:focus-visible { outline: 2px solid var(--ant-color-primary, #1677ff); outline-offset: 2px; }
+.topology-hover-preview svg { display: block; }
+/* Quiet hover context, outside the card's stronger selection/status rim.
+   Both the border and halo are screen pixels, including at 10% zoom. */
+.topology-hover-source-halo {
+    position: fixed;
+    z-index: 1049;
+    box-sizing: border-box;
+    pointer-events: none;
+    border: 1.5px solid color-mix(in srgb, var(--ant-color-primary, #1677ff) 48%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary, #1677ff) 5%, transparent),
+        0 0 4px color-mix(in srgb, var(--ant-color-primary, #1677ff) 8%, transparent);
+}

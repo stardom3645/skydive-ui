@@ -1,5 +1,5 @@
 import { strict as assert } from 'assert'
-import { infrastructureCompactLayout, infrastructureVMBridgeIDs, CompactLayoutNode } from '../src/InfrastructureCompactLayout'
+import { alignInfrastructureHostLanes, infrastructureCompactLayout, infrastructureVMBridgeIDs, CompactLayoutNode } from '../src/InfrastructureCompactLayout'
 import { RoutingEdge, routeCardHits, nearestCompactEdge, segmentHitsCard } from '../src/InfrastructureCompactRouting'
 
 export function compactFixture(count: number, mixed = false) {
@@ -281,5 +281,28 @@ describe('VM bridge connectivity', () => {
         const edges = [{ id: 'a', sourceID: 'nic-a', targetID: 'bridge-a' }, { id: 'b', sourceID: 'nic-b', targetID: 'bridge-b' },
             { id: 'uplink', sourceID: 'bridge-a', targetID: 'bridge-b' }]
         assert.deepEqual(infrastructureVMBridgeIDs(nodes, edges), new Map([['vm-a', ['bridge-a']], ['vm-b', ['bridge-b']]]))
+    })
+})
+
+
+describe('Compact host lane alignment', () => {
+    it('releases one-row spacers while retaining VM/NIC units and placing lower collector lanes below them', () => {
+        const nodes: CompactLayoutNode[] = [
+            { id: 'h', type: 'host', weight: 5020, x: 7000, y: 0, width: 580, height: 400 },
+            { id: 'a', hostID: 'h', type: 'ovsbridge', weight: 7040, x: 6000, y: 700, width: 340, height: 148 },
+            { id: 'b', hostID: 'h', type: 'ovsbridge', weight: 7040, x: 6400, y: 700, width: 340, height: 148 },
+            { id: 'vm', hostID: 'h', type: 'libvirt', weight: 7080, x: 100, y: 1400, width: 480, height: 534 },
+            { id: 'nic', hostID: 'h', vmOwnerID: 'vm', type: 'tun', weight: 7090, x: 200, y: 1900, width: 340, height: 148 },
+            { id: 'collector', hostID: 'h', type: 'dummy', weight: 20000, x: -7000, y: 1450, width: 340, height: 148 }
+        ]
+        const result = alignInfrastructureHostLanes(nodes, new Map([['h', { x: 100, y: 1400 }]]))
+        const byID = new Map(result.nodes.map(node => [node.id, node]))
+        assert.equal(byID.get('h')!.x, 100)
+        assert.equal((byID.get('a')!.x + byID.get('b')!.x) / 2, 100)
+        assert.equal(byID.get('b')!.x - byID.get('a')!.x, 400)
+        for (const id of ['vm', 'nic']) assert.deepEqual(byID.get(id), nodes.find(node => node.id === id))
+        assert.equal(byID.get('collector')!.x, 100)
+        assert(byID.get('collector')!.y - 74 > byID.get('nic')!.y + 74)
+        assert.equal(nodes[0].x, 7000, 'inputs remain unchanged')
     })
 })

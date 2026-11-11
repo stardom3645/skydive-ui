@@ -9,6 +9,8 @@ import { topologyLaneBounds, topologyLaneOffsets, INFRASTRUCTURE_TRAFFIC_LANE_GA
 import { getMoldNetworkIndex, matchMoldNIC, moldVMNetworkSummary } from '../src/MoldTopologyNetworks'
 import { infrastructureCompactLayout, infrastructureVMBridgeIDs } from '../src/InfrastructureCompactLayout'
 import { infrastructureVirtualNICOwners, infrastructureNICGroupOwner } from '../src/InfrastructureVMBundles'
+import { InfrastructureGeometryClient } from '../src/InfrastructureGeometryClient'
+import { computeInfrastructureGeometry } from '../src/InfrastructureGeometry'
 
 // Run the production placement methods against real hierarchy/flextree output,
 // including the invisible wrappers used to align topology layers.
@@ -22,7 +24,7 @@ const component = ast.statements.find(n => ts.isClassDeclaration(n) && n.name?.t
 const names = ['compactVmLayerKind', 'compactVmLayerLayout', 'shiftHierarchySubtreeX', 'topologyLayoutCardWidth',
     'topologyLayoutCardHeight', 'topologyCardNetworkSummary', 'compactHostSubtreeLayout', 'isHostSubtreeRoot', 'visibleHostSubtreeNodes',
     'horizontalNodeBounds', 'separateTopologyBranches', 'topologyLaneItem', 'separateTopologyLanes', 'applyInfrastructureCompactLayout', 'topologyEdgeBounds',
-    'infrastructureSceneLayoutKey', 'renderTree', 'relayoutInfrastructureVMs']
+    'infrastructureSceneLayoutKey', 'renderTree', 'relayoutInfrastructureVMs', 'infrastructureInitialPlanCache']
 const methods = component.members.filter(n => n.name && names.includes(n.name.getText(ast))).map(n => n.getText(ast)).join('\n')
 const stackOffset = ast.statements.filter(ts.isVariableStatement).find(statement =>
     statement.declarationList.declarations.some(declaration => declaration.name.getText(ast) === 'topologyGroupStackOffset'))!.getText(ast)
@@ -69,7 +71,7 @@ describe('Infrastructure scene stability during live refresh', () => {
         probe.deferProblemViewportRender = () => false
         for (const name of ['scheduleLLDPExpiry', 'pruneGroupState', 'updateLayerCardLayouts', 'layoutKubernetesNamespaces',
             'renderLevels', 'renderHieraLinks', 'renderGroups', 'renderLinks', 'refreshTopologyNodeFocus',
-            'applyTopologyNodeFocus', 'syncTopologyRelationEmphasis', 'syncResourceData', 'cancelScheduledZoomFit']) probe[name] = () => undefined
+            'applyTopologyNodeFocus', 'syncTopologyRelationEmphasis', 'syncResourceData', 'cancelScheduledZoomFit', 'captureGroupViewport']) probe[name] = () => undefined
         probe.renderNodes = () => paints++
         probe.layoutSwitchPortsByConnection = () => portSorts++
         probe.g = { classed: () => undefined }
@@ -77,6 +79,61 @@ describe('Infrastructure scene stability during live refresh', () => {
         probe.zoom = { transform: () => undefined }
         return { probe, template, counts: () => ({ layouts, paints, portSorts, pans }), resize: () => { view = { width: 1100, height: 700 } } }
     }
+
+    it('keeps the committed hierarchy and DOM until worker placement is ready, then paints the latest expansion once', () => {
+        const { probe, template, counts } = setup()
+        probe.renderTree()
+        const committed = probe.d3nodes, paints = counts().paints
+        const jobs: any[] = []
+        const worker: any = { postMessage: (job: any) => jobs.push(job), terminate: () => undefined }
+        probe.infrastructureGeometry = new InfrastructureGeometryClient(() => worker, () => probe.renderTree())
+        probe.updateInfrastructureTrafficRoutes = () => undefined
+        template.children[0].children.push(wrapper('new-vm', 7080))
+        probe.renderTree()
+        assert.equal(probe.d3nodes, committed)
+        assert.equal(counts().paints, paints)
+        assert.equal(jobs.length, 1)
+        const request = jobs[0]
+        worker.onmessage({ data: { id: request.id, result: computeInfrastructureGeometry(request.job) } })
+        assert.notEqual(probe.d3nodes, committed)
+        assert(probe.d3nodes.has('new-vm'))
+        assert.equal(counts().paints, paints + 1)
+    })
+
+    it('flushes final SVG positions before restoring the branch camera, never during a worker preflight', () => {
+        const { probe, template } = setup()
+        probe.renderTree()
+        const jobs: any[] = [], order: string[] = []
+        const worker: any = { postMessage: (job: any) => jobs.push(job), terminate: () => undefined }
+        probe.infrastructureGeometry = new InfrastructureGeometryClient(() => worker, () => probe.renderTree())
+        probe.updateInfrastructureTrafficRoutes = () => undefined
+        probe.branchViewportAnchor = { nodeID: 'host-a', x: 500, y: 300 }
+        probe.renderNodes = () => order.push('nodes')
+        probe.restoreGroupViewport = () => { order.push('camera'); probe.branchViewportAnchor = undefined }
+        context.timerFlush = () => order.push('flush')
+        try {
+            template.children[0].children.push(wrapper('new-vm', 7080))
+            probe.renderTree(); assert.deepEqual(order, [])
+            worker.onmessage({ data: { id: jobs[0].id, result: computeInfrastructureGeometry(jobs[0].job) } })
+            assert.deepEqual(order, ['nodes', 'flush', 'camera'])
+        } finally { delete context.timerFlush }
+    })
+
+    it('keeps cards and route endpoints from the same committed scene through the second worker pass', () => {
+        const { probe, template, counts } = setup()
+        probe.renderTree()
+        const committed = probe.d3nodes, paints = counts().paints, jobs: any[] = []
+        const worker: any = { postMessage: (job: any) => jobs.push(job), terminate: () => undefined }
+        probe.infrastructureGeometry = new InfrastructureGeometryClient(() => worker, () => probe.renderTree())
+        let routesReady = false
+        probe.updateInfrastructureTrafficRoutes = () => routesReady ? undefined : false
+        template.children[0].children.push(wrapper('new-vm', 7080))
+        probe.renderTree()
+        worker.onmessage({ data: { id: jobs[0].id, result: computeInfrastructureGeometry(jobs[0].job) } })
+        assert.equal(probe.d3nodes, committed); assert.equal(counts().paints, paints)
+        routesReady = true; probe.renderTree()
+        assert(probe.d3nodes.has('new-vm')); assert.equal(counts().paints, paints + 1)
+    })
 
     it('keeps every card fixed through metrics, selection, link-label/expiry changes and repeated compact refreshes', () => {
         const { probe, template, counts, resize } = setup()
@@ -287,6 +344,14 @@ describe('VM row placement', () => {
             // counters. The actual component must reuse the routing plan.
             root.descendants().forEach((node: any) => Object.assign(node, baseline.get(node.data.id)))
             real.forEach((node: any) => { node.data.wrapped.data.CPUUsagePercent = 91; node.data.wrapped.state.selected = true })
+            probe.applyInfrastructureCompactLayout(root)
+            assert.strictEqual(probe.infrastructureCompactPlan, plan)
+            // Simulate returning from a fully collapsed group: the initial
+            // inputs are the same, while the single current plan was replaced.
+            root.descendants().forEach((node: any) => Object.assign(node, baseline.get(node.data.id)))
+            probe.infrastructureCompactPlan = undefined
+            probe.infrastructureCompactVMKey = ''
+            probe.infrastructureCompactKey = ''
             probe.applyInfrastructureCompactLayout(root)
             assert.strictEqual(probe.infrastructureCompactPlan, plan)
         }

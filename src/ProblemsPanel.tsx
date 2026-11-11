@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Alert, Button, Card, ConfigProvider, Empty, Input, Segmented, Select, Statistic, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, Card, ConfigProvider, Drawer, Empty, Input, Segmented, Select, Statistic, Tag, Tooltip, Typography } from 'antd'
 import { AimOutlined, ApartmentOutlined, CloudServerOutlined, DatabaseOutlined, DeploymentUnitOutlined, InfoCircleOutlined, ReloadOutlined, SearchOutlined, WarningOutlined } from '@ant-design/icons'
 import type { Node, Link } from './Topology'
 import { CurrentProblem, currentProblems, currentProblemCounts, defaultProblemFilters, filterCurrentProblems, ProblemFilters, problemStatusLabels } from './CurrentProblems'
@@ -38,6 +38,7 @@ const summaryHelp = {
 function ProblemsPanel(props: Props) {
     const [filters, setFilters] = React.useState<ProblemFilters>({ ...defaultProblemFilters })
     const [selected, setSelected] = React.useState<CurrentProblem | undefined>()
+    const [reasonEntry, setReasonEntry] = React.useState<CurrentProblem | undefined>()
     const [category, setCategory] = React.useState<ProblemCategory | ''>('')
     const [view, setView] = React.useState('resources')
     const [page, setPage] = React.useState(1)
@@ -45,12 +46,13 @@ function ProblemsPanel(props: Props) {
     const listScroll = React.useRef(0)
     const inspect = (entry: CurrentProblem) => {
         if (!selected) listScroll.current = bodyRef.current?.scrollTop || 0
+        setReasonEntry(undefined)
         setSelected(entry)
     }
     React.useLayoutEffect(() => {
         if (bodyRef.current) bodyRef.current.scrollTop = selected ? 0 : listScroll.current
     }, [selected?.id])
-    React.useEffect(() => { setSelected(undefined) }, [props.listRevision])
+    React.useEffect(() => { setSelected(undefined); setReasonEntry(undefined) }, [props.listRevision])
     const entries = React.useMemo(() => currentProblems(props.nodes, props.links, props.name, props.infrastructureStatus),
         [props.nodes, props.links, props.name, props.infrastructureStatus])
     const categorized = category ? entries.filter(entry => problemCategory(entry) === category) : entries
@@ -72,6 +74,7 @@ function ProblemsPanel(props: Props) {
         : !props.synced ? '토폴로지 상태를 불러오고 있습니다.'
             : activeFilters ? '조건에 맞는 문제 자원이 없습니다.' : '현재 로드된 토폴로지에 표시할 문제 자원이 없습니다.'
     const countNote = <span className="netdive-problems__count-note"><InfoCircleOutlined /><span>소속별 집계는 문제 자원 수이며, 같은 원인으로 묶인 장애 건수가 아닙니다.</span></span>
+    const reasonDetail = reasonEntry && (entries.find(entry => entry.id === reasonEntry.id) || reasonEntry)
     const currentPageSize = view === 'scopes' ? groups.length : filtered.length
     return <>
         <div className={`netdive-problems__page-header${selected ? ' is-detail' : ''}`}>{props.renderHeader(<Button icon={<ReloadOutlined />} onClick={props.onRefresh} disabled={!props.connected}
@@ -152,23 +155,24 @@ function ProblemsPanel(props: Props) {
                     loading={props.connected && !props.synced} showSorterTooltip={false} scroll={{ x: 960, y: 'min(48vh, 420px)' }}
                     pagination={{ current: page, onChange: setPage, pageSize: 10, hideOnSinglePage: true, showSizeChanger: false, size: 'small', showTotal: () => countNote, placement: ['bottomEnd'] }}
                     locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} /> }}
-                    rowClassName={entry => `netdive-problems__row is-${entry.status}`}
+                    rowClassName={entry => `netdive-problems__row is-${entry.status}${reasonEntry?.id === entry.id ? ' is-inspected' : ''}`}
                     columns={[
                         { title: '상태', key: 'status', width: 112, render: (_, entry) => <Tag color={colors[entry.status]}>{problemStatusLabels[entry.status]}</Tag> },
                         { title: '문제 사유', dataIndex: 'reason', key: 'reason', width: 230,
-                            render: (reason, entry) => <div className="netdive-problems__reason"><Tooltip title={reason}><strong>{reason}</strong></Tooltip>
-                                <Tooltip title={`${problemCategoryLabels[problemCategory(entry)]}${entry.collectedAt === '확인 불가' ? ' · 수집 시각 미확인' : ''}`}>
-                                    <span>{problemCategoryLabels[problemCategory(entry)]}{entry.collectedAt === '확인 불가' && ' · 수집 시각 미확인'}</span>
-                                </Tooltip></div> },
+                            render: (reason, entry) => <button type="button" className="netdive-problems__reason"
+                                aria-label={`${entry.name} 문제 사유 보기`} onClick={() => setReasonEntry(entry)}>
+                                <strong>{reason}</strong>
+                                <span>{problemCategoryLabels[problemCategory(entry)]}{entry.collectedAt === '확인 불가' && ' · 수집 시각 미확인'}</span>
+                            </button> },
                         { title: '자원', key: 'resource', width: 220, sorter: (a, b) => a.name.localeCompare(b.name, 'ko'),
-                            render: (_, entry) => <Tooltip title={`${entry.name} · ${entry.typeLabel}`}><button type="button" className="netdive-problems__resource" onClick={() => inspect(entry)}>
+                            render: (_, entry) => <button type="button" className="netdive-problems__resource" onClick={() => inspect(entry)}>
                                 <DetailResourceIdentity icon={entry.domain === 'kubernetes' ? <DeploymentUnitOutlined /> : <ApartmentOutlined />}
                                     title={entry.name} metadata={entry.typeLabel} />
-                            </button></Tooltip> },
+                            </button> },
                         { title: '클러스터·호스트 / 네임스페이스', key: 'context', width: 238,
-                            render: (_, entry) => <div className="netdive-problems__context" title={entry.context}>
-                                <Tooltip title={entry.scope || '소속 정보 없음'}><span>{entry.scope || '소속 정보 없음'}</span></Tooltip>
-                                {entry.namespace && <Tooltip title={`네임스페이스 · ${entry.namespace}`}><small>네임스페이스 · {entry.namespace}</small></Tooltip>}
+                            render: (_, entry) => <div className="netdive-problems__context">
+                                <span>{entry.scope || '소속 정보 없음'}</span>
+                                {entry.namespace && <small>네임스페이스 · {entry.namespace}</small>}
                             </div> },
                         { title: '탐색', key: 'details', width: 160, render: (_, entry) => <Button size="small" type="text"
                             className="netdive-problems__navigate" icon={<AimOutlined />}
@@ -178,6 +182,23 @@ function ProblemsPanel(props: Props) {
                 {currentPageSize <= 10 && <div className="netdive-problems__footer">{countNote}</div>}
             </div>
             </>}
+            <Drawer title="문제 사유" placement="right" width="min(520px, 100%)" open={!!reasonDetail}
+                onClose={() => setReasonEntry(undefined)} getContainer={false} rootStyle={{ position: 'absolute' }}
+                className="netdive-problems__reason-drawer" destroyOnHidden>
+                {reasonDetail && <>
+                    <Tag color={colors[reasonDetail.status]}>{problemStatusLabels[reasonDetail.status]}</Tag>
+                    <Typography.Title level={5}>{reasonDetail.name}</Typography.Title>
+                    <dl className="netdive-problems__facts">
+                        <div><dt>문제 사유</dt><dd>{reasonDetail.reason}</dd></div>
+                        <div><dt>분류</dt><dd>{problemCategoryLabels[problemCategory(reasonDetail)]}</dd></div>
+                        <div><dt>자원 유형</dt><dd>{reasonDetail.typeLabel}</dd></div>
+                        <div><dt>클러스터·호스트</dt><dd>{reasonDetail.scope || '소속 정보 없음'}</dd></div>
+                        {reasonDetail.namespace && <div><dt>네임스페이스</dt><dd>{reasonDetail.namespace}</dd></div>}
+                        <div><dt>수집 시각</dt><dd>{reasonDetail.collectedAt}</dd></div>
+                    </dl>
+                    <Button type="link" onClick={() => inspect(reasonDetail)}>판정 근거 및 상세 보기</Button>
+                </>}
+            </Drawer>
         </div>
     </ConfigProvider>
     </>

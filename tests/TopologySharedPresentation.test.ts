@@ -15,7 +15,7 @@ describe('Namespace summary badge rendering', () => {
         const declaration = declarations.find(declaration => declaration.name.getText(ast) === 'TopologyNodeCard')!
         const context: any = {
             React: { memo: (component: any) => component, Fragment: 'fragment', createElement: (type: any, props: any, ...children: any[]) => ({ type, props, children }) },
-            ConfigProvider: 'config', TopologyTypeIcon: 'icon', TopologyCardTooltip: 'tooltip', TopologyObjectStatusBadge: 'status',
+            ConfigProvider: 'config', TopologyTypeIcon: 'icon', TopologyVMIcons: 'vm-icons', OverflowTooltip: 'overflow-tooltip', TopologyCardTooltip: 'tooltip', TopologyObjectStatusBadge: 'status',
             TopologyGroupHeaderSummary: 'summary', TopologyResourceGroupSummary: 'resource-summary', TopologyMetricChip: 'metric', TopologyStatusBadgeRail: 'badges', TOPOLOGY_STATUS_BADGE_RADIUS: 27
         }
         vm.createContext(context)
@@ -40,7 +40,7 @@ describe('Kubernetes virtual group presentation', () => {
         ast.statements.filter(ts.isVariableStatement).forEach(statement => declarations.push(...Array.from(statement.declarationList.declarations)))
         const context: any = {
             React: { memo: (component: any) => component, Fragment: 'fragment', createElement: (type: any, props: any, ...children: any[]) => ({ type, props, children }) },
-            ConfigProvider: 'config', TopologyTypeIcon: 'icon', TopologyCardTooltip: 'tooltip', TopologyObjectStatusBadge: 'status',
+            ConfigProvider: 'config', TopologyTypeIcon: 'icon', TopologyVMIcons: 'vm-icons', OverflowTooltip: 'overflow-tooltip', TopologyCardTooltip: 'tooltip', TopologyObjectStatusBadge: 'status',
             TopologyMetricChip: 'metric', TopologyStatusBadgeRail: 'badges', TOPOLOGY_STATUS_BADGE_RADIUS: 27
         }
         vm.createContext(context)
@@ -102,6 +102,7 @@ function rendererProbe() {
     probe.root = {}
     probe.topologyNodeDisplayName = (node: any) => node.data.id
     probe.updateTopologyHostCaptions = () => {}
+    probe.renderKubernetesNamespaceRegions = () => {}
     probe.topologyLaneItem = () => ({ above: 41, below: 0 })
     const branch = (id: string, type: string, x = 0) => {
         const root = { data: { id, type: 1, wrapped: { data: { Type: type }, state: { expanded: true } } }, x, y: 0 }

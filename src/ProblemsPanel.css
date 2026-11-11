@@ -199,3 +199,14 @@
 @container problem-list (max-width: 740px) {
     .netdive-problems__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Long reasons are read in a persistent, wrapping side panel, not a tooltip. */
+.netdive-problems { position: relative; }
+.netdive-problems__reason { width: 100%; border: 0; padding: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+.netdive-problems__reason > strong { white-space: normal; overflow-wrap: anywhere; }
+.netdive-problems__reason > span { white-space: normal; overflow-wrap: anywhere; }
+.netdive-problems__reason:hover > strong { color: var(--netdive-ant-primary); }
+.netdive-problems__reason:focus-visible { outline: 2px solid var(--netdive-ant-primary); outline-offset: 2px; border-radius: var(--netdive-ant-radius); }
+.netdive-problems__row.is-inspected > td { background: var(--netdive-ant-selected); }
+.netdive-problems__reason-drawer .netdive-problems__facts { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-block: 20px; }
+.netdive-problems__reason-drawer h5 { overflow-wrap: anywhere; }

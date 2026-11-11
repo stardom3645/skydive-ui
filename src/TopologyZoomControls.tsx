@@ -11,9 +11,9 @@ export default class TopologyZoomControls extends React.PureComponent<{
     state = { zoom: this.props.initialZoom }
 
     setZoom(zoom: number) {
-        const normalized = Math.max(0.1, Math.min(1.5, zoom || 1))
+        const normalized = Math.max(0.02, Math.min(1.5, zoom || 1))
         if (Math.round(this.state.zoom * 100) === Math.round(normalized * 100)
-            && (this.state.zoom > 0.105) === (normalized > 0.105)
+            && (this.state.zoom > 0.025) === (normalized > 0.025)
             && (this.state.zoom < 1.495) === (normalized < 1.495)) return
         this.setState({ zoom: normalized })
     }
@@ -22,7 +22,7 @@ export default class TopologyZoomControls extends React.PureComponent<{
         const { classes } = this.props
         const zoom = this.state.zoom || 1
         const zoomPercent = `${Math.round(zoom * 100)}%`
-        const canZoomOut = zoom > 0.105
+        const canZoomOut = zoom > 0.025
         const canZoomIn = zoom < 1.495
         return (
           <div className={classes.toolbarZoomGroup}>

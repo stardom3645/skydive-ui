@@ -1454,14 +1454,14 @@ svg {
     position: absolute;
     z-index: 12;
     top: 10px;
-    left: 50%;
+    left: calc(var(--topology-level-label-inset, 130px) + 16px);
     display: flex;
-    max-width: min(620px, calc(100% - 32px));
+    max-width: min(520px, calc(100% - 170px));
     min-height: 32px;
     align-items: center;
     gap: 6px;
     padding: 3px 6px 3px 10px;
-    transform: translateX(-50%);
+    flex-wrap: wrap;
     border: 1px solid #d7e2f0;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.98);
@@ -1624,15 +1624,19 @@ svg {
 }
 .topology-scene .node-selected .node-card-bg {
     fill: var(--topology-object-surface, #fcfdff);
-    filter: drop-shadow(0 2px 8px rgba(22, 119, 255, 0.12));
+    filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--ant-color-primary, #1677ff) 12%, transparent));
+}
+/* SVG filter surfaces for dozens of cards are expensive to repaint while
+ * panning. Keep all borders/content and restore the resting finish on release. */
+.topology-scene.is-viewport-moving .node > .node-card-bg {
+    filter: none !important;
 }
 /* The content group includes badges above the card. Its native SVG focus
  * outline crosses traffic labels, so draw keyboard focus on the card itself. */
 .topology-scene .node-object-content:focus {
     outline: none;
 }
-.topology-scene .node-selected > .node-card-bg,
-.topology-scene .node:has(> .node-object-content:focus-visible) > .node-card-bg {
+.topology-scene .node-selected > .node-card-bg {
     stroke: var(--topology-object-selected-border, #1677ff);
     stroke-width: 1.5px;
     /* Keep the selection rim visible in screen pixels at every zoom level. */
@@ -1647,6 +1651,14 @@ svg {
 .topology-scene .node-group-card:has(.is-kubernetes-resource-group) .node-card-bg { vector-effect: non-scaling-stroke; }
 .topology-scene .node-group-card:has(.is-kubernetes-resource-group):not(.node-selected) .node-card-bg { stroke: #75a9f6; stroke-width: 1.3px; }
 .topology-scene .node-group-card:has(.is-kubernetes-resource-group):not(.node-selected):hover .node-card-bg { stroke: #5299ef; }
+/* Keyboard focus is stronger than hover/selection; status and problem-path
+ * overrides below retain their existing priority and meaning. */
+.topology-scene .node:has(> .node-object-content:focus-visible) > .node-card-bg {
+    stroke: var(--ant-color-primary, #1677ff);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ant-color-primary, #1677ff) 16%, transparent));
+}
 .topology-scene .link { stroke-opacity: 0.4; stroke-width: 1.5; }
 .topology-scene .hiera-link.is-related,
 .topology-scene .link.is-related { stroke-opacity: 0.9; stroke-width: 2; }
@@ -1824,3 +1836,13 @@ svg {
 
 /* Compact identities keep the existing SVG selection and hover outline. */
 .topology-scene .node-infrastructure-semantic > .node-card-bg { filter: none; }
+
+/* Large ownership surfaces must not allocate filtered SVG layers on each pan. */
+.topology-scene.is-viewport-moving .topology-group-region__shade { filter: none !important; }
+.topology-scene.is-viewport-moving .topology-group-region__pattern { visibility: hidden; }
+/* At overview scale these decorative SVG layers are subpixel details, but
+ * rasterizing their full host extents stalls hover and live metric updates.
+ * Keep the same cards, state borders, ownership fills and screen-space halo. */
+.topology-scene.is-topology-overview .node > .node-card-bg,
+.topology-scene.is-topology-overview .topology-group-region__shade { filter: none !important; }
+.topology-scene.is-topology-overview .topology-group-region__pattern { visibility: hidden; }

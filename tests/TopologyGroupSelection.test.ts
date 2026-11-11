@@ -11,7 +11,7 @@ import { isCurrentKubernetesPod, isKubernetesPod } from '../src/KubernetesPodLif
 const source = fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8')
 const ast = ts.createSourceFile('Topology.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const topologyClass = ast.statements.filter(ts.isClassDeclaration).find(node => node.name?.text === 'Topology')!
-const names = ['fitAfterBranchChange', 'expand', 'collapse', 'expandAllNodes', 'setFullGroupDisplay', 'syncGroupDisplaySize', 'toggleGroupListNode', 'setGroupListNodes',
+const names = ['fitAfterBranchChange', 'captureGroupViewport', 'expand', 'collapse', 'expandAllNodes', 'setFullGroupDisplay', 'syncGroupDisplaySize', 'toggleGroupListNode', 'setGroupListNodes',
     'groupVisibleNodeIDs', 'selectNode', 'nodeByID', 'visibleNodeIDForID', 'isLinkVisible', 'isLinkNodeSelected',
     'linkOriginalSourceID', 'linkOriginalTargetID', 'isInfrastructureGroupLink', 'linkDisplayOpacity']
 const methods = topologyClass.members.filter(member => member.name && names.includes(member.name.getText(ast)))
@@ -140,5 +140,17 @@ describe('Expired LLDP relation visibility (F05)', () => {
         assert.equal(topology.isLinkVisible(links[0]), true)
         ;(links[0].data as any).LLDP = { ExpiresAt: 1 }
         assert.equal(topology.isLinkVisible(links[0]), false)
+    })
+})
+
+describe('Original endpoint selection through a proxy', () => {
+    it('reveals event-based collected relations for a selected original NIC without overriding hidden tags', () => {
+        const { topology, children, group, links, modes } = probe(1)
+        children[0].state.selected = true
+        const proxy = { ...links[0], target: group, data: { __targetNodeID: children[0].id } }
+        group.state.selected = false
+        assert.equal(topology.isLinkVisible(proxy), true)
+        topology.linkTagStates.set('layer2', modes.Hidden)
+        assert.equal(topology.isLinkVisible(proxy), false)
     })
 })

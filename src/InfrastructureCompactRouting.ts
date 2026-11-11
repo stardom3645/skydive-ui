@@ -31,22 +31,54 @@ const rect = (card: RoutingCard, padding = 0) => ({ left: card.x - card.width / 
     right: card.x + card.width / 2 + padding, top: card.y - card.height / 2 - (card.above || 0) - padding,
     bottom: card.y + card.height / 2 + (card.below || 0) + padding })
 
-export const segmentHitsCard = (a: RoutePoint, b: RoutePoint, card: RoutingCard, padding = 0) => {
-    const box = rect(card, padding)
+const segmentHitsBounds = (a: RoutePoint, b: RoutePoint, left: number, right: number, top: number, bottom: number) => {
+    // Most curve samples are nowhere near this card. Reject those before
+    // clipping, without allocating a rectangle and two axis arrays per test.
+    if (left < right && top < bottom && (Math.max(a.x, b.x) <= left || Math.min(a.x, b.x) >= right
+        || Math.max(a.y, b.y) <= top || Math.min(a.y, b.y) >= bottom)) return false
     // Clip the segment against the open rectangle, including diagonal samples.
     let lo = 0, hi = 1
-    for (const [start, delta, min, max] of [[a.x, b.x - a.x, box.left + EPS, box.right - EPS],
-        [a.y, b.y - a.y, box.top + EPS, box.bottom - EPS]]) {
-        if (Math.abs(delta) < EPS) { if (start <= min || start >= max) return false }
-        else { const t1 = (min - start) / delta, t2 = (max - start) / delta
-            lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2)) }
-    }
+    const dx = b.x - a.x, dy = b.y - a.y
+    if (Math.abs(dx) < EPS) { if (a.x <= left || a.x >= right) return false }
+    else { const t1 = (left - a.x) / dx, t2 = (right - a.x) / dx
+        lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2)) }
+    if (Math.abs(dy) < EPS) { if (a.y <= top || a.y >= bottom) return false }
+    else { const t1 = (top - a.y) / dy, t2 = (bottom - a.y) / dy
+        lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2)) }
     return lo < hi && hi > 0 && lo < 1
 }
 
-export const routeCardHits = (edge: RoutingEdge, points: RoutePoint[], cards: RoutingCard[]) =>
-    cards.filter(card => card.width > 0 && card.height > 0 && card.id !== edge.sourceID && card.id !== edge.targetID
-        && points.slice(1).some((point, index) => segmentHitsCard(points[index], point, card))).length
+export const segmentHitsCard = (a: RoutePoint, b: RoutePoint, card: RoutingCard, padding = 0) => segmentHitsBounds(a, b,
+    card.x - card.width / 2 - padding + EPS, card.x + card.width / 2 + padding - EPS,
+    card.y - card.height / 2 - (card.above || 0) - padding + EPS,
+    card.y + card.height / 2 + (card.below || 0) + padding - EPS)
+
+/** Snapshot obstacles once per routing pass. Curved fan-outs validate hundreds
+ * of candidates against the same cards; distant cards need no segment clips. */
+export function createRouteCardHitTest(cards: RoutingCard[]) {
+    const boxes = cards.map(card => ({ id: card.id, left: card.x - card.width / 2 + EPS, right: card.x + card.width / 2 - EPS,
+        top: card.y - card.height / 2 - (card.above || 0) + EPS, bottom: card.y + card.height / 2 + (card.below || 0) - EPS }))
+    return (edge: RoutingEdge, points: RoutePoint[]) => {
+        let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+        for (const point of points) { left = Math.min(left, point.x); right = Math.max(right, point.x)
+            top = Math.min(top, point.y); bottom = Math.max(bottom, point.y) }
+        for (const box of boxes) {
+            if (box.id === edge.sourceID || box.id === edge.targetID) continue
+            if (box.left < box.right && box.top < box.bottom && (right <= box.left || left >= box.right || bottom <= box.top || top >= box.bottom)) continue
+            for (let i = 1; i < points.length; i++) if (segmentHitsBounds(points[i - 1], points[i], box.left, box.right, box.top, box.bottom)) return true
+        }
+        return false
+    }
+}
+
+export const routeCardHits = (edge: RoutingEdge, points: RoutePoint[], cards: RoutingCard[]) => {
+    let count = 0
+    for (const card of cards) {
+        if (!(card.width > 0 && card.height > 0) || card.id === edge.sourceID || card.id === edge.targetID) continue
+        for (let i = 1; i < points.length; i++) if (segmentHitsCard(points[i - 1], points[i], card)) { count++; break }
+    }
+    return count
+}
 
 /** Sample only the path commands emitted by the existing card-edge renderer. */
 export function sampleCardEdge(source: RoutingCard, target: RoutingCard, hierarchy = false, axis?: 'vertical'): RoutePoint[] {
@@ -78,20 +110,38 @@ export function sampleCardEdge(source: RoutingCard, target: RoutingCard, hierarc
 
 export function routeCrossings(edges: RoutingEdge[], paths: Map<string, RoutePoint[]>): number {
     let count = 0
+    const bounds = new Map<string, { left: number; right: number; top: number; bottom: number }>()
+    paths.forEach((points, id) => {
+        let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+        for (const point of points) { left = Math.min(left, point.x); right = Math.max(right, point.x)
+            top = Math.min(top, point.y); bottom = Math.max(bottom, point.y) }
+        bounds.set(id, { left, right, top, bottom })
+    })
+    const segments = new Map(Array.from(paths, ([id, points]) => [id, points.slice(1).map((b, i) => {
+        const a = points[i]
+        return { a, b, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) }
+    })]))
     const orientation = (a: RoutePoint, b: RoutePoint, c: RoutePoint) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
     for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) {
         const a = edges[i], b = edges[j]
         if ([a.sourceID, a.targetID].some(id => id === b.sourceID || id === b.targetID)) continue
         const p = paths.get(a.id) || [], q = paths.get(b.id) || []
+        if (p.length < 2 || q.length < 2) continue
+        const ap = bounds.get(a.id)!, bp = bounds.get(b.id)!
+        // Independent hosts have disjoint route extents. Do not compare every
+        // sampled curve segment across them during each layout candidate.
+        if (ap.right < bp.left - EPS || bp.right < ap.left - EPS || ap.bottom < bp.top - EPS || bp.bottom < ap.top - EPS) continue
         let crosses = false
-        for (let k = 1; k < p.length && !crosses; k++) for (let l = 1; l < q.length && !crosses; l++) {
-            const a1 = p[k - 1], a2 = p[k], b1 = q[l - 1], b2 = q[l]
+        for (const sa of segments.get(a.id)!) { if (crosses) break
+            for (const sb of segments.get(b.id)!) {
+            if (sa.right < sb.left - EPS || sb.right < sa.left - EPS || sa.bottom < sb.top - EPS || sb.bottom < sa.top - EPS) continue
+            const a1 = sa.a, a2 = sa.b, b1 = sb.a, b2 = sb.b
             // Grid vertices and collinear overlap are real visual crossings too;
             // ignoring zero orientations would misclassify shared corridors.
-            const boundsOverlap = Math.min(Math.max(a1.x, a2.x), Math.max(b1.x, b2.x)) >= Math.max(Math.min(a1.x, a2.x), Math.min(b1.x, b2.x)) - EPS
-                && Math.min(Math.max(a1.y, a2.y), Math.max(b1.y, b2.y)) >= Math.max(Math.min(a1.y, a2.y), Math.min(b1.y, b2.y)) - EPS
-            crosses = boundsOverlap && orientation(a1, a2, b1) * orientation(a1, a2, b2) <= EPS
+            crosses = orientation(a1, a2, b1) * orientation(a1, a2, b2) <= EPS
                 && orientation(b1, b2, a1) * orientation(b1, b2, a2) <= EPS
+            if (crosses) break
+            }
         }
         if (crosses) count++
     }
@@ -99,23 +149,31 @@ export function routeCrossings(edges: RoutingEdge[], paths: Map<string, RoutePoi
 }
 
 class MinHeap {
-    private items: Array<{ state: number; cost: number }> = []
-    get size() { return this.items.length }
-    push(item: { state: number; cost: number }) {
-        let index = this.items.length; this.items.push(item)
+    private states = new Int32Array(128)
+    private costs = new Float64Array(128)
+    private length = 0
+    cost = 0
+    get size() { return this.length }
+    push(state: number, cost: number) {
+        if (this.length === this.states.length) {
+            const states = new Int32Array(this.length * 2), costs = new Float64Array(this.length * 2)
+            states.set(this.states); costs.set(this.costs); this.states = states; this.costs = costs
+        }
+        let index = this.length++
         while (index > 0) { const parent = (index - 1) >> 1
-            if (this.items[parent].cost <= item.cost) break
-            this.items[index] = this.items[parent]; index = parent }
-        this.items[index] = item
+            if (this.costs[parent] <= cost) break
+            this.states[index] = this.states[parent]; this.costs[index] = this.costs[parent]; index = parent }
+        this.states[index] = state; this.costs[index] = cost
     }
     pop() {
-        const first = this.items[0], last = this.items.pop()!
-        if (this.items.length) { let index = 0
-            while (index * 2 + 1 < this.items.length) { let child = index * 2 + 1
-                if (child + 1 < this.items.length && this.items[child + 1].cost < this.items[child].cost) child++
-                if (this.items[child].cost >= last.cost) break
-                this.items[index] = this.items[child]; index = child }
-            this.items[index] = last }
+        const first = this.states[0]; this.cost = this.costs[0]
+        const last = --this.length, state = this.states[last], cost = this.costs[last]
+        if (this.length) { let index = 0
+            while (index * 2 + 1 < this.length) { let child = index * 2 + 1
+                if (child + 1 < this.length && this.costs[child + 1] < this.costs[child]) child++
+                if (this.costs[child] >= cost) break
+                this.states[index] = this.states[child]; this.costs[index] = this.costs[child]; index = child }
+            this.states[index] = state; this.costs[index] = cost }
         return first
     }
 }
@@ -212,17 +270,19 @@ export function routeCompactEdges(cards: RoutingCard[], edges: RoutingEdge[], tr
     const points: RoutePoint[] = []
     for (const yy of y) for (const xx of x) points.push({ x: xx, y: yy })
     const neighbors = points.map((point, index) => {
-        const result: Array<{ id: number; direction: number; length: number; key: string; blockedRegions: string[] }> = []
+        const result: Array<{ id: number; direction: number; length: number; usageIndex: number; blockedRegions: string[] }> = []
         const col = index % cols, row = Math.floor(index / cols)
         for (const id of [col > 0 ? index - 1 : -1, col + 1 < cols ? index + 1 : -1,
             row > 0 ? index - cols : -1, row + 1 < y.length ? index + cols : -1]) {
             if (id >= 0 && clear(point, points[id])) result.push({ id, direction: Math.abs(id - index) === 1 ? 0 : 1,
-                length: distance(point, points[id]), key: `${Math.min(index, id)}:${Math.max(index, id)}`,
+                length: distance(point, points[id]), usageIndex: Math.min(index, id) * 2 + (Math.abs(id - index) === 1 ? 0 : 1),
                 blockedRegions: regionBoxes.filter(region => crossesBox(point, points[id], region.box)).map(region => region.id) })
         }
         return result
     })
-    const usage = new Map<string, number>(), routes = new Map<string, CompactRoute>()
+    // One horizontal and one vertical corridor per grid vertex. Both travel
+    // directions share the same counter, without string/Map lookups per relax.
+    const usage = new Uint32Array(points.length * 2), routes = new Map<string, CompactRoute>()
     // Long edges first, with ID ties, makes routing independent of update order.
     const ordered = edges.slice().sort((a, b) => distance(byID.get(b.sourceID)!, byID.get(b.targetID)!)
         - distance(byID.get(a.sourceID)!, byID.get(a.targetID)!) || a.id.localeCompare(b.id))
@@ -238,27 +298,27 @@ export function routeCompactEdges(cards: RoutingCard[], edges: RoutingEdge[], tr
         const costs = new Float64Array(points.length * 2).fill(Infinity), previous = new Int32Array(costs.length).fill(-1)
         const heap = new MinHeap()
         costs[start * 2] = costs[start * 2 + 1] = 0
-        heap.push({ state: start * 2, cost: 0 }); heap.push({ state: start * 2 + 1, cost: 0 })
+        heap.push(start * 2, 0); heap.push(start * 2 + 1, 0)
         let final = -1
         while (heap.size) {
-            const item = heap.pop()
-            if (item.cost !== costs[item.state]) continue
-            const node = Math.floor(item.state / 2), direction = item.state % 2
-            if (node === end) { final = item.state; break }
+            const state = heap.pop(), currentCost = heap.cost
+            if (currentCost !== costs[state]) continue
+            const node = Math.floor(state / 2), direction = state % 2
+            if (node === end) { final = state; break }
             for (const neighbor of neighbors[node]) {
-                if (neighbor.blockedRegions.some(id => !allowedRegions.has(id))) continue
+                if (neighbor.blockedRegions.length && neighbor.blockedRegions.some(id => !allowedRegions.has(id))) continue
                 const next = neighbor.id * 2 + neighbor.direction
-                const cost = item.cost + neighbor.length * (1 + (usage.get(neighbor.key) || 0) * 0.35)
+                const cost = currentCost + neighbor.length * (1 + usage[neighbor.usageIndex] * 0.35)
                     + (direction === neighbor.direction ? 0 : 60)
                 if (cost >= costs[next]) continue
-                costs[next] = cost; previous[next] = item.state; heap.push({ state: next, cost })
+                costs[next] = cost; previous[next] = state; heap.push(next, cost)
             }
         }
         if (final < 0) return undefined
         const ids: number[] = []
         while (final >= 0) { ids.push(Math.floor(final / 2)); final = previous[final] }
         ids.reverse()
-        ids.slice(1).forEach((id, i) => { const key = `${Math.min(id, ids[i])}:${Math.max(id, ids[i])}`; usage.set(key, (usage.get(key) || 0) + 1) })
+        ids.slice(1).forEach((id, i) => { usage[Math.min(id, ids[i]) * 2 + (Math.abs(id - ids[i]) === 1 ? 0 : 1)]++ })
         const routePoints = simplify([startPort.anchor, ...ids.map(id => points[id]), endPort.anchor])
         if (routeCardHits(edge, routePoints, obstacles)) return undefined
         if (regions.some(region => !allowedRegions.has(region.id)

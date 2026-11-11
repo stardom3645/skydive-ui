@@ -1,7 +1,7 @@
 import { VM_DENSE_TILE_SIZE, VM_DENSE_TILE_GAP } from './InfrastructureVMSemanticZoom'
 import { INFRASTRUCTURE_TRAFFIC_LANE_GAP } from './TopologyLaneSpacing'
 import { RoutingCard, RoutingEdge, CompactRoute, RoutePoint, routeCompactEdges,
-    routeCardHits, routeCrossings, sampleCardEdge, translateCompactRoute, segmentHitsCard } from './InfrastructureCompactRouting'
+    compactRouteFromPoints, routeCardHits, routeCrossings, sampleCardEdge, translateCompactRoute, segmentHitsCard } from './InfrastructureCompactRouting'
 import { infrastructureVMBundles, InfrastructureVMBundle } from './InfrastructureVMBundles'
 import { topologyBranchOffsets } from './TopologyBranchSpacing'
 
@@ -76,6 +76,32 @@ export const compactCardOverlaps = (nodes: RoutingCard[]) => {
 const sceneSize = (cards: RoutingCard[], viewport: { width: number; height: number }) => {
     const bounds = cards.length ? extent(cards) : { left: 0, right: 0, top: 0, bottom: 0 }, width = bounds.right - bounds.left, height = bounds.bottom - bounds.top
     return { width, height, fitScale: Math.min(1, 0.65 / Math.max(width / Math.max(320, viewport.width), height / Math.max(240, viewport.height))) }
+}
+
+/** Folding a VM row must also release the old horizontal spacers in its
+ * upper lanes. Translate each occupied lane as a unit; never reorder cards. */
+export function alignInfrastructureHostLanes(nodes: CompactLayoutNode[], anchors: Map<string, RoutePoint>) {
+    const lanes = new Map<string, CompactLayoutNode[]>(), shifts = new Map<string, number>(), vertical = new Map<string, number>()
+    const vmCards = visible(nodes.filter(node => node.weight === 7080 || !!node.vmOwnerID))
+    const vmBottom = vmCards.length ? extent(vmCards).bottom : -Infinity
+    nodes.forEach(node => {
+        const host = node.type === 'host' && !node.group ? node.id : node.hostID
+        // VM ownership blocks (including expanded NICs) keep their internal
+        // coordinates. Other host lanes, even low-priority collector objects
+        // below the VM lane, must release their old one-row spacers as well.
+        if (!host || !anchors.has(host) || node.weight === 7080 || node.vmOwnerID) return
+        const key = `${host}:${node.weight}`
+        lanes.set(key, [...lanes.get(key) || [], node])
+    })
+    lanes.forEach(lane => {
+        const cards = visible(lane)
+        if (!cards.length) return
+        const host = cards[0].type === 'host' && !cards[0].group ? cards[0].id : cards[0].hostID!
+        const bounds = extent(cards), dx = anchors.get(host)!.x - (bounds.left + bounds.right) / 2
+        const dy = cards[0].weight > 7080 ? Math.max(0, vmBottom + INFRASTRUCTURE_TRAFFIC_LANE_GAP - bounds.top) : 0
+        lane.forEach(node => { shifts.set(node.id, dx); vertical.set(node.id, dy) })
+    })
+    return { nodes: nodes.map(node => ({ ...node, x: node.x + (shifts.get(node.id) || 0), y: node.y + (vertical.get(node.id) || 0) })), shifts, vertical }
 }
 const stats = (nodes: CompactLayoutNode[], edges: RoutingEdge[], paths: Map<string, RoutePoint[]>, viewport: { width: number; height: number }): CompactLayoutStats => {
     const cards = visible(nodes)
@@ -254,7 +280,48 @@ export function infrastructureCompactLayout(nodes: CompactLayoutNode[], edges: R
             // Only expanded ownership units add a new region obstacle.
             const routingBundles = bundles.filter(bundle => candidate.some(node => node.width > 0
                 && node.id !== bundle.vmID && bundle.nodeIDs.includes(node.id)))
-            const routes = routeCompactEdges(candidate, incident, trackYs, routingBundles)
+            // Other hosts can make the obstacle grid much larger although
+            // this host's connections never approach them. Try its occupied
+            // corridor, then validate against the complete scene before reuse.
+            const incidentIDs = new Set<string>()
+            incident.forEach(edge => { incidentIDs.add(edge.sourceID); incidentIDs.add(edge.targetID) })
+            const corridor = extent(candidate.filter(card => incidentIDs.has(card.id)))
+            const local = candidate.filter(card => incidentIDs.has(card.id)
+                || (card.x + card.width / 2 >= corridor.left - 112 && card.x - card.width / 2 <= corridor.right + 112
+                    && card.y + card.height / 2 + (card.below || 0) >= corridor.top - 112
+                    && card.y - card.height / 2 - (card.above || 0) <= corridor.bottom + 112))
+            // Adding another host must not rerun the first host's shortest-path
+            // searches when its existing endpoints moved as one rigid block.
+            // Validate every translated route against the new complete scene.
+            let routes: Map<string, CompactRoute> | undefined
+            if (continuing && previous) {
+                const retained = new Map<string, CompactRoute>(), candidateByID = new Map(candidate.map(card => [card.id, card]))
+                const port = (point: RoutePoint, card: RoutingCard) =>
+                    (Math.abs(Math.abs(point.y - card.y) - card.height / 2) < .01 && Math.abs(point.x - card.x) <= card.width / 2 + .01)
+                    || (Math.abs(Math.abs(point.x - card.x) - card.width / 2) < .01 && Math.abs(point.y - card.y) <= card.height / 2 + .01)
+                for (const edge of incident) {
+                    const old = previous.routes.get(edge.id), source = candidateByID.get(edge.sourceID)!, target = candidateByID.get(edge.targetID)!
+                    const oldSource = previous.positions.get(edge.sourceID), oldTarget = previous.positions.get(edge.targetID)
+                    if (!old || !oldSource || !oldTarget) continue
+                    const dx = source.x - oldSource.x, dy = source.y - oldSource.y
+                    if (Math.abs(target.x - oldTarget.x - dx) > .01 || Math.abs(target.y - oldTarget.y - dy) > .01) continue
+                    const route = { ...old, ...compactRouteFromPoints(old.points.map(point => ({ x: point.x + dx, y: point.y + dy }))) }
+                    if (!port(route.points[0], source) || !port(route.points[route.points.length - 1], target)
+                        || routeCardHits(edge, route.points, candidate)
+                        || [source, target].some(card => route.points.slice(1).some((point, i) => segmentHitsCard(route.points[i], point, { ...card, above: 0, below: 0 })))
+                        || routingBundles.some(region => !region.nodeIDs.includes(edge.sourceID) && !region.nodeIDs.includes(edge.targetID)
+                            && route.points.slice(1).some((point, i) => segmentHitsCard(route.points[i], point, region)))) continue
+                    retained.set(edge.id, route)
+                }
+                if (retained.size) {
+                    const pending = incident.filter(edge => !retained.has(edge.id))
+                    const added = pending.length ? routeCompactEdges(local, pending, trackYs, routingBundles) : new Map<string, CompactRoute>()
+                    if (added) { added.forEach((route, id) => retained.set(id, route)); routes = retained }
+                }
+            }
+            if (!routes) routes = routeCompactEdges(local, incident, trackYs, routingBundles)
+            if (local.length < candidate.length && (!routes || incident.some(edge => routeCardHits(edge, routes!.get(edge.id)!.points, candidate))))
+                routes = routeCompactEdges(candidate, incident, trackYs, routingBundles)
             if (!routes) { result.reason = 'obstacles'; continue }
             const paths = new Map(currentPaths)
             routes.forEach((route, id) => paths.set(id, route.points))
@@ -288,6 +355,20 @@ export function infrastructureCompactLayout(nodes: CompactLayoutNode[], edges: R
         result.wrappedVMs += vms.length; result.after = best.metrics; result.reason = 'compact'
     }
     if (result.wrappedVMs) {
+        const aligned = alignInfrastructureHostLanes(current, result.hostAnchors)
+        if (compactCardOverlaps(visible(aligned.nodes)) <= result.after.overlaps) {
+            current = aligned.nodes
+            // The traffic pass routes against the final card positions. Only
+            // retain preferred paths whose two endpoints translated together.
+            edges.forEach(edge => {
+                const route = result.routes.get(edge.id)
+                if (!route) return
+                const dx = aligned.shifts.get(edge.sourceID) || 0
+                if (dx !== (aligned.shifts.get(edge.targetID) || 0) || aligned.vertical.get(edge.sourceID) || aligned.vertical.get(edge.targetID)) result.routes.delete(edge.id)
+                else if (dx) result.routes.set(edge.id, translateCompactRoute(route, dx))
+            })
+            aligned.shifts.forEach((dx, id) => { if (dx) result.movedIDs.add(id) })
+        }
         // The original tree packed hosts using their one-row widths. Pack the
         // final Compact silhouettes instead, translating each complete host
         // branch so its internal rows, upper lanes and ownership stay intact.
@@ -320,6 +401,9 @@ export function infrastructureCompactLayout(nodes: CompactLayoutNode[], edges: R
             }))
             const packedByID = new Map(packed.map(node => [node.id, node])), currentByID = new Map(current.map(node => [node.id, node]))
             const conflicting = edges.filter(edge => {
+                // Infrastructure hierarchy guides are not drawn. They must
+                // not reject compact placement of the real traffic graph.
+                if (edge.hierarchy) return false
                 const old = result.routes.get(edge.id)?.points || sampleCardEdge(currentByID.get(edge.sourceID)!, currentByID.get(edge.targetID)!, edge.hierarchy)
                 const next = proposed.get(edge.id)?.points || sampleCardEdge(packedByID.get(edge.sourceID)!, packedByID.get(edge.targetID)!, edge.hierarchy)
                 return (proposed.has(edge.id) && shift(edge.sourceID) !== shift(edge.targetID))

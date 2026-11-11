@@ -59,8 +59,8 @@ function probe() {
         window: { setTimeout: clock.set, clearTimeout: clock.clear,
             requestAnimationFrame: (fn: () => void) => clock.set(fn, 16), cancelAnimationFrame: clock.clear } }
     vm.createContext(context)
-    const names = ['cancelScheduledZoomFit', 'fitAfterBranchChange', 'zoomFitAfterRender', 'relayoutInfrastructureVMs', 'onResize',
-        'renderTree', 'deferProblemViewportRender', 'scheduleLLDPExpiry', 'currentZoom', 'setZoomLevel', 'moveTo', 'zoomFit', 'renderedNodeBounds', 'applyZoomFit',
+    const names = ['cancelScheduledZoomFit', 'fitAfterBranchChange', 'captureGroupViewport', 'zoomFitAfterRender', 'relayoutInfrastructureVMs', 'onResize',
+        'scheduleViewportPaint', 'flushViewportPaint', 'renderTree', 'deferProblemViewportRender', 'scheduleLLDPExpiry', 'currentZoom', 'setZoomLevel', 'moveTo', 'zoomFit', 'renderedNodeBounds', 'applyZoomFit',
         'toggleGroupListNode', 'setGroupListNodes', 'syncGroupDisplaySize', 'nodeClicked', 'centerNode', 'expand', 'collapse', 'setFullGroupDisplay', 'expandAllNodes', 'collapseAllNodes', 'zoomFitFocusedNodes', 'fitBounds']
     const zoomHandlers = new Map<string, string>()
     const collectZoomHandlers = (node: ts.Node) => {
@@ -294,7 +294,7 @@ describe('Topology automatic Fit lifecycle', () => {
         graph.fitBounds({ x: 0, y: 0, width: 10000, height: 300 })
         assert.equal(graph.currentZoom(), 0.28)
         graph.zoomFit()
-        assert.equal(graph.currentZoom(), 0.1, 'explicit Fit retains its existing minimum')
+        assert.equal(graph.currentZoom(), 0.65 * 870 / 10000, 'explicit Fit shows the entire scene below 10%')
         graph.setZoomLevel(0.15)
         assert.equal(graph.currentZoom(), 0.15, 'manual zoom retains its existing minimum')
     })

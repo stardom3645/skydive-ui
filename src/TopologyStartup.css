@@ -1,0 +1,13 @@
+.topology-startup {
+    position: absolute; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: var(--ant-margin-sm, 8px);
+    background: var(--topology-object-surface, #fcfdff);
+}
+.topology-startup[hidden] { display: none; }
+[data-topology-startup="loading"] > svg { opacity: 0; pointer-events: none; }
+[data-topology-startup="revealing"] > svg { opacity: 1; transition: opacity 180ms ease-out; }
+.topology-startup[data-phase="revealing"] { opacity: 0; pointer-events: none; transition: opacity 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    [data-topology-startup="revealing"] > svg, .topology-startup[data-phase="revealing"] { transition: none; }
+}

@@ -234,3 +234,23 @@ describe('Topology resource request lifecycle', () => {
         } finally { cache.dispose() }
     })
 })
+
+describe('Inventory alias lookup reuse', () => {
+    it('preserves VM key priority, detail override, duplicate order and new-snapshot invalidation', () => {
+        const vm = node('node', 'libvirt', { Name: 'same', UUID: 'UID' })
+        const inventory = { virtualMachines: [{ id: 'uid', marker: 'first' }, { id: 'UID', marker: 'second' }, { name: 'same', marker: 'name' }] }
+        assert.equal(topologyInventoryData(vm, inventory).marker, 'first')
+        assert.equal(topologyInventoryData(vm, inventory, { uid: { marker: 'detail' } }).marker, 'detail')
+        assert.equal(topologyInventoryData(vm, { virtualMachines: [{ id: 'UID', marker: 'new' }] }).marker, 'new')
+        const host = node('h', 'host', { Name: 'host', UUID: 'u' })
+        assert.equal(topologyInventoryData(host, { hosts: [{ name: 'HOST', marker: 'first' }, { id: 'u', marker: 'second' }] }).marker, 'first')
+    })
+    it('does not rescan unrelated inventory rows for every visible VM', () => {
+        let scans = 0
+        const inventory = { virtualMachines: [{ id: 'target' }, { get Name() { scans++; return 'unrelated' } }] }
+        const vm = node('target', 'libvirt')
+        topologyInventoryData(vm, inventory); const first = scans
+        for (let i = 0; i < 120; i++) topologyInventoryData(vm, inventory)
+        assert(first > 0); assert.equal(scans, first)
+    })
+})

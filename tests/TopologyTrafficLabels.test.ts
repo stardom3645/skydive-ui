@@ -330,6 +330,24 @@ describe('Infrastructure traffic labels', () => {
         assert.equal(topology.isInfrastructureGroupLink(displayed), false)
         assert.equal(topology.linkDisplayOpacity(displayed), 1)
     })
+    it('reveals each collected grouped NIC relation only for the actual selected bridge, keeping original metrics and identities', () => {
+        const original: any = trafficLink()
+        original.target = { id: 'br-int', data: { Type: 'ovsbridge' }, state: { selected: false } }
+        const displayed: any = { ...original, source: { id: 'nic-group', data: { IsTopologyGroup: true }, state: { selected: true } } }
+        const topology = probe(original, displayed)
+        topology.d3nodes.get('nic-group').data.type = 3
+        topology.isLinkNodeSelected = () => original.target.state.selected || displayed.source.state.selected
+        assert.equal(topology.linkDisplayOpacity(displayed), 0, 'group selection never selects its member NICs')
+        original.target.state.selected = true
+        assert.equal(topology.linkDisplayOpacity(displayed), 1)
+        assert.equal(topology.renderedLinkAttrs(displayed).label, '14400 bps')
+        assert.ok(topology.linkTrafficTooltip(displayed).includes('nic'))
+        topology.isLinkVisible = () => false
+        assert.equal(topology.linkDisplayOpacity(displayed), 0, 'explicitly hidden relation tags remain hidden')
+        original.target.state.selected = false
+        topology.isLinkVisible = () => true
+        assert.equal(topology.linkDisplayOpacity(displayed), 0)
+    })
 
     it('retains original interface metrics while a group hides the drawing and its label', () => {
         const original = trafficLink(), grouped = groupedLink(original), topology = probe(original, grouped)

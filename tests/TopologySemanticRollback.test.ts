@@ -49,6 +49,7 @@ describe('Topology stable detailed presentation after Semantic Zoom rollback', (
         Object.assign(graph, { props: { onZoomChange: (scale: number) => reports.push(scale) }, g: { attr: (_name: string, value: string) => transforms.push(value) },
             showAllLevelLabels: () => undefined, updateTopologyHostCaptions: () => undefined, hideNodeContextMenu: () => undefined,
             cancelScheduledZoomFit: () => undefined,
+            scheduleViewportPaint: (transform: any) => graph.g.attr('transform', transform.toString()),
             topologyNodeFocus: null, renderTree: () => assert.fail('zoom must not rebuild the tree') })
         const scales = [.55, .29, .25, .2, .15, .1, .29, .55]
         for (const k of scales) for (const x of [0, 80, -80]) {
@@ -57,7 +58,7 @@ describe('Topology stable detailed presentation after Semantic Zoom rollback', (
             assert.equal(graph.absTransformX, x / k)
         }
         assert.equal(transforms.length, scales.length * 3)
-        assert.equal(reports.length, transforms.length)
+        assert.equal(reports.length, scales.length, 'pure pan must not notify the zoom control')
         assert.ok(!source.includes('scheduleVMSemanticZoom'))
         assert.ok(!source.includes('data-infrastructure-semantic-mode'))
         assert.ok(!source.includes('infrastructureDenseVMLayout'))

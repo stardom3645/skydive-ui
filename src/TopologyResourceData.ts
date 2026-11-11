@@ -171,6 +171,30 @@ export const topologyKubernetesCluster = (node: Node, clusters: any[] = []) => {
     return clusters.find(cluster => [cluster.id, cluster.name].some(value => value && keys.has(String(value).toLowerCase())))
 }
 
+// Inventory responses are immutable snapshots. Build alias lookups once per
+// snapshot instead of scanning every VM for every card and search result.
+const vmInventoryPaths = ['UUID', 'uuid', 'ID', 'Id', 'id', 'ExtID', 'VirtualMachineID', 'virtualMachineId', 'vmid', 'vm_id',
+    'InstanceName', 'instanceName', 'instancename', 'instance_name', 'Name', 'name', 'VMName', 'vmName', 'DisplayName', 'displayName', 'displayname']
+const hostInventoryPaths = ['id', 'ID', 'Id', 'uuid', 'UUID', 'HostId', 'hostid', 'Name', 'name', 'hostname', 'Hostname', 'HostName', 'ManagementIP', 'ManagementIp', 'managementip', 'managementipaddress', 'ipaddress']
+const vmInventoryIndexes = new WeakMap<any[], Map<string, { value: any; rank: number }>>()
+const hostInventoryIndexes = new WeakMap<any[], Map<string, { value: any; rank: number }>>()
+const detailInventoryIndexes = new WeakMap<object, Map<string, any>>()
+const inventoryAliases = (items: any[], paths: string[], cache: WeakMap<any[], Map<string, { value: any; rank: number }>>) => {
+    let index = cache.get(items)
+    if (!index) {
+        index = new Map()
+        items.forEach((value, rank) => paths.forEach(path => {
+            const alias = first(value, [path])
+            if (alias === undefined || alias === null || alias === '') return
+            const key = String(alias).toLowerCase()
+            if (!index!.has(key)) index!.set(key, { value, rank })
+        }))
+        cache.set(items, index)
+    }
+    return index
+}
+const emptyInventory: any[] = []
+
 export const topologyInventoryData = (node: Node, inventory?: any, vmDetails?: Record<string, any>) => {
     const data = node.data || {}
     const keys = ['Name', 'Hostname', 'HostName', 'UUID', 'uuid', 'ID', 'Id', 'ExtID', 'VirtualMachineID', 'InstanceName', 'DisplayName',
@@ -182,29 +206,31 @@ export const topologyInventoryData = (node: Node, inventory?: any, vmDetails?: R
         const name = String(first(data, ['Name', 'name']) || '').toLowerCase()
         // These local system VMs are not registered Mold virtual machines.
         if (name === 'ccvm' || name === 'scvm') return data
-        const vmPaths = ['UUID', 'uuid', 'ID', 'Id', 'id', 'ExtID', 'VirtualMachineID', 'virtualMachineId', 'vmid', 'vm_id',
-            'InstanceName', 'instanceName', 'instancename', 'instance_name', 'Name', 'name', 'VMName', 'vmName',
-            'DisplayName', 'displayName', 'displayname']
+        const vmPaths = vmInventoryPaths
         const vmKeys = vmPaths.map(path => first(data, [path])).filter(Boolean).map(value => String(value).toLowerCase())
         vmKeys.push(node.id.toLowerCase())
-        const entries = Object.entries(vmDetails || {})
+        let details = vmDetails && detailInventoryIndexes.get(vmDetails)
+        if (vmDetails && !details) {
+            details = new Map()
+            Object.entries(vmDetails).forEach(([key, value]) => { if (!details!.has(key.toLowerCase())) details!.set(key.toLowerCase(), value) })
+            detailInventoryIndexes.set(vmDetails, details)
+        }
         const vms = [inventory?.virtualMachines, inventory?.virtualmachines, inventory?.vms, inventory?.VMs,
             inventory?.data?.virtualMachines, inventory?.data?.virtualmachines, inventory?.data?.vms,
             inventory?.inventory?.virtualMachines, inventory?.inventory?.virtualmachines,
             inventory?.listvirtualmachinesresponse?.virtualmachine, inventory?.listVirtualMachinesResponse?.virtualmachine,
-            inventory?.ListVirtualMachinesResponse?.VirtualMachine, inventory?.items].find(Array.isArray) || []
-        const detail = vmKeys.map(key => entries.find(([entryKey]) => entryKey.toLowerCase() === key)?.[1]).find(Boolean)
-            || vmKeys.map(key => vms.find(vm => vmPaths.some(path => {
-                const value = first(vm, [path]); return value !== undefined && String(value).toLowerCase() === key
-            }))).find(Boolean)
+            inventory?.ListVirtualMachinesResponse?.VirtualMachine, inventory?.items].find(Array.isArray) || emptyInventory
+        const aliases = inventoryAliases(vms, vmInventoryPaths, vmInventoryIndexes)
+        const detail = vmKeys.map(key => details?.get(key)).find(Boolean)
+            || vmKeys.map(key => aliases.get(key)?.value).find(Boolean)
         return { ...data, ...detail, ...normalizeTopologyVM(data), ...normalizeTopologyVM(detail),
             Name: first(data, ['Name', 'name']) || first(detail, ['Name', 'name']), Type: data.Type, Manager: data.Manager }
     }
     const hosts = [inventory?.hosts, inventory?.host, inventory?.Hosts, inventory?.data?.hosts, inventory?.data?.host,
         inventory?.inventory?.hosts, inventory?.listhostsresponse?.host, inventory?.listHostsResponse?.host, inventory?.ListHostsResponse?.Host, inventory?.items]
         .find(Array.isArray) || []
-    const detail = hosts.find(host => ['id', 'ID', 'Id', 'uuid', 'UUID', 'HostId', 'hostid', 'Name', 'name', 'hostname', 'Hostname', 'HostName', 'ManagementIP', 'ManagementIp', 'managementip', 'managementipaddress', 'ipaddress']
-        .some(path => { const value = first(host, [path]); return value && keys.includes(String(value).toLowerCase()) }))
+    const aliases = inventoryAliases(hosts, hostInventoryPaths, hostInventoryIndexes)
+    const detail = keys.map(key => aliases.get(key)).filter(Boolean).sort((a, b) => a!.rank - b!.rank)[0]?.value
     return { ...data, ...detail, ...normalizeTopologyHost(detail), Type: data.Type, Manager: data.Manager }
 }
 

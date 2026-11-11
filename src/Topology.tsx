@@ -27,8 +27,12 @@ import { kubernetesNamespaceOffsets, kubernetesNamespaceRegions, KubernetesNames
 import { topologyLayerGlyph, topologyLayerTitleLines } from './TopologyLayerIcons'
 import { topologyLayerGuide, LayerGuideLayout, layerGuideIconPixels, layerGuideCompactHeight } from './TopologyLayerGuide'
 import { TopologyReactRoots } from './TopologyReactRoots'
+import { TopologyStartup } from './TopologyStartup'
+import { groupViewportTranslation } from './TopologyGroupViewport'
+import { timerFlush } from 'd3-timer'
 import { TopologyCaptureIndicator } from './TopologyCaptureIndicator'
 import { TopologyNodeCard } from './TopologyNodeCard'
+import { TopologyHoverPreview, TopologyHoverPreviewCard } from './TopologyHoverPreview'
 import { topologyCardDimensions, topologyNodePresentation, topologyGroupFullyExpanded, topologyNodeStatusPresentation, topologyLayerCardLayouts, TopologyCardLayout } from './TopologyNodePresentation'
 import { topologyLaneBounds, topologyLaneOffsets, topologyLaneSeparators, INFRASTRUCTURE_TRAFFIC_LANE_GAP, INFRASTRUCTURE_HOST_CAPTION_GAP } from './TopologyLaneSpacing'
 import { TOPOLOGY_STATUS_BADGE_RADIUS } from './TopologyStatusBadge'
@@ -39,6 +43,8 @@ import { kubernetesStorageBindings, kubernetesStorageBindingKey, isKubernetesSto
 import { infrastructureCompactLayout, infrastructureVMBridgeIDs, InfrastructureCompactPlan,
     InfrastructureVMLayoutMode, CompactLayoutNode } from './InfrastructureCompactLayout'
 import { routeInfrastructureTraffic } from './InfrastructureTrafficRouting'
+import { InfrastructureGeometryClient } from './InfrastructureGeometryClient'
+import { createInfrastructureGeometryWorker } from './createInfrastructureGeometryWorker'
 import { compactTrafficLabel, nearestCompactEdge, RoutingEdge, CompactRoute } from './InfrastructureCompactRouting'
 import { separateTrafficLabels } from './InfrastructureTrafficLabels'
 import { infrastructureVirtualNICOwners, infrastructureNICGroupOwner } from './InfrastructureVMBundles'
@@ -714,6 +720,7 @@ export class Topology extends React.Component<Props, {}> {
     private invalidated: boolean
     private levelGuideLayout = new Map<number, LayerGuideLayout>()
     private levelGuideMetrics = new Map<number, { key: string; titleY: number; titleHeight: number; iconY: number; iconHeight: number; iconFont: number }>()
+    private levelGuidePaintKeys = new WeakMap<Element, string>()
     private levelRects: Array<LevelRect>
     private groups: Map<string, NodeWrapper>
     private groupStates: Map<string, NodeState>
@@ -722,7 +729,24 @@ export class Topology extends React.Component<Props, {}> {
     private nodeGroup: Map<string, NodeWrapper>
     private weights: Array<number>
     private visibleLinksCache: Array<Link> | undefined
+    private hoverPreview?: TopologyHoverPreview
+    private startup?: TopologyStartup
+    private hoverPreviewCards = new Map<string, TopologyHoverPreviewCard>()
+    private hoverPreviewTransform?: string
+    private viewportPaintFrame = 0
+    private viewportTransform?: { x: number; y: number; k: number; toString(): string }
+    private viewportCaptionScale?: number
+    private viewportReportedScale?: number
+    private viewportGestureActive = false
+    private relationHoverFrame = 0
+    private relationHoveredID?: string
+    private relationHierarchyIDs = new WeakMap<object, { source: string; targets: string[] }>()
     private infrastructureCompactPlan?: InfrastructureCompactPlan
+    private infrastructureGeometry?: InfrastructureGeometryClient
+    private infrastructureDeferredRelayout = false
+    private infrastructureDeferredFit = false
+    private infrastructureInitialPlanCache = new Map<string, InfrastructureCompactPlan>()
+    private infrastructureTrafficRouteCache = new Map<string, Map<string, CompactRoute>>()
     private infrastructureTrafficRoutes = new Map<string, CompactRoute>()
     private relocatedSwitchPorts = new Set<string>()
     private infrastructureSceneLayout?: { key: string; positions: Map<string, { x: number; y: number }> }
@@ -745,6 +769,8 @@ export class Topology extends React.Component<Props, {}> {
     private zoomFitPending = false
     private viewportManuallyAdjusted = false
     private zoomFitAnchor?: TopologyZoomFitAnchor
+    private branchViewportAnchor?: TopologyZoomFitAnchor & { originX?: number; originY?: number }
+    private branchViewportPreserved = false
     private zoomFitMinScale = topologyAutoFitMinScale
     private zoomFitMaxScale?: number
     private layerCardLayouts = new Map<string, TopologyCardLayout>()
@@ -801,6 +827,10 @@ export class Topology extends React.Component<Props, {}> {
         this.zoomFitAnimationFrameID = 0
     }
     componentDidMount() {
+        this.infrastructureGeometry = new InfrastructureGeometryClient(createInfrastructureGeometryWorker, () => {
+            if (this.infrastructureDeferredRelayout) this.relayoutInfrastructureVMs()
+            else this.renderTree()
+        })
         select("body")
             .on("keydown.topology", () => {
                 if (event.keyCode === 17) {
@@ -917,6 +947,11 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     componentWillUnmount() {
+        if (this.viewportPaintFrame) window.cancelAnimationFrame(this.viewportPaintFrame)
+        this.infrastructureGeometry?.dispose()
+        if (this.relationHoverFrame) window.cancelAnimationFrame(this.relationHoverFrame)
+        this.hoverPreview?.hide()
+        this.hoverPreviewCards.clear()
         if (this.problemViewportRenderFrame) window.cancelAnimationFrame(this.problemViewportRenderFrame)
         if (this.lldpExpiryTimer !== undefined) window.clearTimeout(this.lldpExpiryTimer)
         this.nodeResourceListeners.clear()
@@ -937,7 +972,7 @@ export class Topology extends React.Component<Props, {}> {
         if (this.svgDiv) {
             select(this.svgDiv).selectAll<SVGGElement, unknown>("g.node")
                 .each((_d, index, elements) => this.unmountNodeContent(elements[index]))
-            select(this.svgDiv).selectAll('*').interrupt()
+            select(this.svgDiv).selectAll('*').interrupt().interrupt('link-geometry')
             select(this.svgDiv).select("svg").remove()
         }
     }
@@ -962,6 +997,12 @@ export class Topology extends React.Component<Props, {}> {
     private relayoutInfrastructureVMs() {
         if (!this.svg || !this.g || !this.d3nodes.size) return
         const fitPending = this.zoomFitPending
+        if (!fitPending && !this.branchViewportAnchor && !this.startup?.loading) {
+            const selected = Array.from(this.d3nodes.values()).find(node =>
+                (node.data.type === WrapperType.Group || node.data.type === WrapperType.Normal) && node.data.wrapped.state.selected)
+            if (selected) { this.captureGroupViewport(selected.data.id); this.branchViewportPreserved = false }
+        }
+        const preserveBranch = !!this.branchViewportAnchor
         this.cancelScheduledZoomFit()
         this.svg.interrupt()
         const anchor = Array.from(this.d3nodes.values()).find(node => node.data.wrapped.state.selected && node.data.type === WrapperType.Normal)
@@ -970,8 +1011,9 @@ export class Topology extends React.Component<Props, {}> {
         this.invalidated = true
         this.infrastructureLayoutTransition = true
         try { this.renderTree() } finally { this.infrastructureLayoutTransition = false }
+        this.infrastructureDeferredRelayout = !!this.infrastructureGeometry?.waiting
         const next = old && this.d3nodes.get(old.id)
-        if (next && old && (Math.abs(old.x - next.x) > 0.01 || Math.abs(old.y - next.y) > 0.01)) this.svg.call(this.zoom.transform,
+        if (!preserveBranch && next && old && (Math.abs(old.x - next.x) > 0.01 || Math.abs(old.y - next.y) > 0.01)) this.svg.call(this.zoom.transform,
             zoomIdentity.translate(transform.x + (old.x - next.x) * transform.k, transform.y + (old.y - next.y) * transform.k).scale(transform.k))
         if (fitPending) this.zoomFitAfterRender(this.zoomFitMinScale, this.zoomFitMaxScale)
     }
@@ -1028,6 +1070,7 @@ export class Topology extends React.Component<Props, {}> {
 
     private toggleGroupListNode(child: Node) {
         const group = this.nodeGroup.get(child.id)
+        if (group) this.captureGroupViewport(group.id || group.wrapped.id)
         this.hideNodeContextMenu()
         if (group) {
             group.wrapped.state.expanded = true
@@ -1066,6 +1109,7 @@ export class Topology extends React.Component<Props, {}> {
             }
         })
         groups.forEach(group => this.syncGroupDisplaySize(group))
+        if (groups.size === 1) this.captureGroupViewport(Array.from(groups)[0].id)
         this.renderTree()
         this.hideLinks()
         this.fitAfterBranchChange()
@@ -1203,27 +1247,40 @@ export class Topology extends React.Component<Props, {}> {
         this.absTransformX = this.absTransformY = 0
 
         this.zoom = zoom()
-            .scaleExtent([0.1, 1.5])
+            .scaleExtent([0.02, 1.5])
             .on("start", () => {
+                this.viewportGestureActive = true
+                if (this.relationHoveredID) this.overNode(this.relationHoveredID, false)
+                this.g?.classed('is-viewport-moving', true)
+                if (event.sourceEvent) this.hoverPreview?.suspend()
                 if (event.sourceEvent) this.cancelScheduledZoomFit()
                 this.problemViewportMoving = this.topologyNodeFocus?.mode === 'problem-navigation'
             })
-            .on("end", () => this.finishProblemViewportMove())
+            .on("end", () => {
+                this.flushViewportPaint()
+                this.viewportGestureActive = false
+                this.g?.classed('is-viewport-moving', false)
+                this.hoverPreview?.resume(); this.finishProblemViewportMove()
+            })
             .on("zoom", () => {
+                const previewTransform = event.transform.toString()
+                if (this.hoverPreviewTransform !== previewTransform) this.hoverPreview?.suspend()
+                this.hoverPreviewTransform = previewTransform
                 // start also fires for a plain click; only an actual gesture
                 // changing the transform should take over the viewport.
                 if (['wheel', 'mousemove', 'touchmove'].includes(event.sourceEvent?.type)) {
+                    this.branchViewportAnchor = undefined
                     this.viewportManuallyAdjusted = true
                     this.cancelScheduledZoomFit()
                 }
                 this.hideNodeContextMenu()
-                this.g.attr("transform", event.transform.toString())
-
                 this.absTransformX = event.transform.x * 1 / event.transform.k
                 this.absTransformY = event.transform.y * 1 / event.transform.k
-                this.showAllLevelLabels()
-                this.updateTopologyHostCaptions()
-                if (this.props.onZoomChange) {
+                this.scheduleViewportPaint(event.transform)
+                // Panning does not change the zoom control or host caption
+                // dimensions. Avoid notifying React and rewriting foreignObjects.
+                if (this.props.onZoomChange && this.viewportReportedScale !== event.transform.k) {
+                    this.viewportReportedScale = event.transform.k
                     this.props.onZoomChange(event.transform.k)
                 }
             })
@@ -1315,6 +1372,9 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     resetTree(preserveTopologyFocus = false, deferRender = false) {
+        this.startup?.begin()
+        this.branchViewportAnchor = undefined
+        this.branchViewportPreserved = false
         this.topologySyncInProgress = preserveTopologyFocus
         this.unpinNodes()
         this.unselectAllNodes()
@@ -1327,9 +1387,19 @@ export class Topology extends React.Component<Props, {}> {
         this.topologySyncInProgress = false
         this.refreshTopologyNodeFocus()
         this.applyTopologyNodeFocus()
+        if (this.startup?.loading) this.renderTree()
     }
 
+    beginTopologyLoad() { this.startup?.begin(); this.hoverPreview?.hide() }
+
     private initTree() {
+        if (this.relationHoverFrame) window.cancelAnimationFrame(this.relationHoverFrame)
+        this.relationHoverFrame = 0
+        this.relationHoveredID = undefined
+        this.hoverPreviewCards?.clear()
+        this.infrastructureInitialPlanCache.clear()
+        this.infrastructureTrafficRouteCache.clear()
+        this.infrastructureGeometry?.clear()
         this.collectedRelations?.clear()
         this.relationGraphCache = undefined
         this.infrastructureSceneLayout = undefined
@@ -2134,8 +2204,11 @@ export class Topology extends React.Component<Props, {}> {
 
     expand(node: Node) {
         const isGroup = this.groupStates.has(node.id)
-        // Keep a real cluster at its click position through sibling relayout
-        // and automatic zoom. A group continues to fit the whole scene.
+        // Every Infrastructure branch can move when sibling hosts are packed,
+        // not just summary groups. Capture before changing the tree so the
+        // final async layout keeps the clicked host/group and zoom in place.
+        this.captureGroupViewport(node.id)
+        // Kubernetes clusters retain their existing automatic Fit behavior.
         let anchor: TopologyZoomFitAnchor | undefined
         if (!isGroup && node.data?.Manager === 'k8s' && node.data?.Type === 'cluster') {
             const current = this.d3nodes.get(node.id)
@@ -2859,8 +2932,26 @@ export class Topology extends React.Component<Props, {}> {
         const vmKey = JSON.stringify(cards.filter(card => card.width > 0 && !card.group && card.type === 'libvirt' && card.weight === 7080)
             .map(card => [card.id, card.hostID, card.bridgeIDs]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))))
         if (key !== this.infrastructureCompactKey || !this.infrastructureCompactPlan) {
-            const previous = vmKey === this.infrastructureCompactVMKey ? this.infrastructureCompactPlan : undefined
-            this.infrastructureCompactPlan = infrastructureCompactLayout(cards, edges, viewport, previous)
+            const oldVMs: any[][] = JSON.parse(this.infrastructureCompactVMKey || '[]')
+            const currentVMs = new Map((JSON.parse(vmKey) as any[][]).map(vm => [vm[0], JSON.stringify(vm)]))
+            const retainsExistingVMs = oldVMs.length > 0 && oldVMs.every(vm => currentVMs.get(vm[0]) === JSON.stringify(vm))
+            const previous = vmKey === this.infrastructureCompactVMKey || retainsExistingVMs ? this.infrastructureCompactPlan : undefined
+            // A fully collapsed/reopened VM group has identical initial inputs.
+            // Retain a few such plans, but never replace the continuation path
+            // used to preserve row anchors during a VM/NIC drilldown.
+            const initialKey = JSON.stringify([viewport.width, viewport.height, key])
+            const cached = !previous && this.infrastructureInitialPlanCache.get(initialKey)
+            const plan = cached || (this.infrastructureGeometry
+                ? this.infrastructureGeometry.compact(`${initialKey}:${this.infrastructureGeometry.identity(previous)}`,
+                    { kind: 'compact', cards, edges, viewport, previous })
+                : infrastructureCompactLayout(cards, edges, viewport, previous))
+            if (!plan) return false
+            this.infrastructureCompactPlan = plan
+            if (!previous) {
+                this.infrastructureInitialPlanCache.delete(initialKey)
+                this.infrastructureInitialPlanCache.set(initialKey, this.infrastructureCompactPlan)
+                if (this.infrastructureInitialPlanCache.size > 4) this.infrastructureInitialPlanCache.delete(this.infrastructureInitialPlanCache.keys().next().value!)
+            }
             this.infrastructureCompactKey = key
             this.infrastructureCompactVMKey = vmKey
             this.invalidated = true
@@ -2872,7 +2963,7 @@ export class Topology extends React.Component<Props, {}> {
         const resultKey = JSON.stringify(result)
         if (resultKey !== this.infrastructureCompactResultKey) {
             this.infrastructureCompactResultKey = resultKey
-            this.props.onInfrastructureVMLayoutResult?.(result)
+            if (!this.infrastructureGeometry) this.props.onInfrastructureVMLayoutResult?.(result)
         }
     }
 
@@ -3097,6 +3188,12 @@ export class Topology extends React.Component<Props, {}> {
         if (shouldUnselectLinks) {
             this.unselectAllLinks()
         }
+        if (active && ['bridge', 'ovsbridge', 'openvswitch'].includes(String(n.data?.Type || '').toLowerCase())
+            && this.visibleLinks().some(link => this.isInfrastructureGroupLink(link) && this.isLinkNodeSelected(link))) {
+            // Only proxy-label slots depend on this selection. Routes are
+            // already cached; no card/layout/resource collection pass runs.
+            this.renderLinks()
+        }
 
         var d = this.d3nodes.get(visibleID)
         if (d) {
@@ -3190,6 +3287,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private cancelScheduledZoomFit() {
+        this.infrastructureDeferredFit = false
         this.zoomFitPending = false
         this.zoomFitAnchor = undefined
         if (this.zoomFitTimeoutID) {
@@ -3224,7 +3322,7 @@ export class Topology extends React.Component<Props, {}> {
         return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
     }
 
-    private applyZoomFit(nodeIDs?: Set<string>, maxScale = 1, minScale = 0.1, anchor?: TopologyZoomFitAnchor) {
+    private applyZoomFit(nodeIDs?: Set<string>, maxScale = 1, minScale = 0.02, anchor?: TopologyZoomFitAnchor) {
         if (!this.gNodes) {
             return
         }
@@ -3252,7 +3350,7 @@ export class Topology extends React.Component<Props, {}> {
         var midX = bounds.x + width / 2, midY = bounds.y + height / 2
 
         const usableWidth = Math.max(320, viewSize.width - topologyLevelLabelSafeInset)
-        var scale = Math.max(0.1, Math.min(minScale, maxScale), Math.min(maxScale, 0.65 / Math.max(width / usableWidth, height / viewSize.height)))
+        var scale = Math.max(0.02, Math.min(minScale, maxScale), Math.min(maxScale, 0.65 / Math.max(width / usableWidth, height / viewSize.height)))
 
         this.absTransformX = topologyLevelLabelSafeInset + usableWidth / 2 - midX * scale
         this.absTransformY = viewSize.height / 2 - midY * scale
@@ -3280,13 +3378,18 @@ export class Topology extends React.Component<Props, {}> {
             .scale(scale)
         this.svg
             .transition()
-            .duration(animDuration)
+            .duration(this.startup?.loading ? 0 : animDuration)
             .call(this.zoom.transform, t)
     }
 
     zoomFit() {
+        this.branchViewportAnchor = undefined
         this.viewportManuallyAdjusted = false
         this.cancelScheduledZoomFit()
+        if (this.infrastructureGeometry?.waiting) {
+            this.infrastructureDeferredFit = true
+            return
+        }
         this.applyZoomFit()
     }
 
@@ -3295,7 +3398,49 @@ export class Topology extends React.Component<Props, {}> {
         this.applyZoomFit(nodeIDs, topologyAutoFitMaxScale, topologyAutoFitMinScale)
     }
 
+    private captureGroupViewport(groupID: string) {
+        // Infrastructure's tag is localized by Config.nodeTags/defaultNodeTag.
+        if (this.nodeTagActive?.toLowerCase() === 'kubernetes' || this.startup?.loading) return
+        const node = this.d3nodes.get(groupID)
+        if (!node || !this.svg) return
+        this.cancelScheduledZoomFit()
+        this.svg.interrupt()
+        const transform = (this.svg.node() as any).__zoom || zoomIdentity
+        const origin = this.svg.node().getBoundingClientRect?.()
+        const card = document.getElementById?.(`node-${groupID}`)?.querySelector(':scope > .node-card-bg')?.getBoundingClientRect()
+        this.branchViewportAnchor = { nodeID: groupID,
+            x: card ? card.left + card.width / 2 - (origin?.left || 0) : transform.x + node.x * transform.k,
+            y: card ? card.top + card.height / 2 - (origin?.top || 0) : transform.y + node.y * transform.k,
+            originX: origin?.left, originY: origin?.top }
+        this.branchViewportPreserved = true
+        this.hoverPreview?.hide()
+    }
+
+    private restoreGroupViewport() {
+        const anchor = this.branchViewportAnchor
+        this.branchViewportAnchor = undefined
+        const node = anchor && this.d3nodes.get(anchor.nodeID)
+        if (!anchor || !node) return
+        const transform = (this.svg.node() as any).__zoom || zoomIdentity
+        const bounds = this.svg.node().getBoundingClientRect(), view = this.viewSize()
+        let right = view.width
+        document.querySelectorAll('[data-netdive-object-panel="true"]').forEach(panel => {
+            const element = panel.firstElementChild || panel, style = getComputedStyle(element), rect = element.getBoundingClientRect()
+            if (style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.left >= bounds.left
+                && rect.left < bounds.right && rect.bottom > bounds.top && rect.top < bounds.bottom) right = Math.min(right, rect.left - bounds.left - 8)
+        })
+        const screen = { x: anchor.x + (anchor.originX ?? bounds.left) - bounds.left,
+            y: anchor.y + (anchor.originY ?? bounds.top) - bounds.top }
+        const position = groupViewportTranslation(screen, node, transform.k,
+            { left: topologyLevelLabelSafeInset, right, height: view.height },
+            { width: this.topologyLayoutCardWidth(node), height: this.topologyLayoutCardHeight(node) })
+        this.svg.call(this.zoom.transform, zoomIdentity.translate(position.x, position.y).scale(transform.k))
+    }
+
     private fitAfterBranchChange(anchor?: TopologyZoomFitAnchor) {
+        if (this.branchViewportPreserved) {
+            this.branchViewportPreserved = false; this.cancelScheduledZoomFit(); return
+        }
         // The user's overview takes priority over automatic branch Fit,
         // including manual scales below the automatic minimum of 28%.
         if (this.viewportManuallyAdjusted) {
@@ -3327,6 +3472,9 @@ export class Topology extends React.Component<Props, {}> {
         this.zoomFitMaxScale = maxScale
         this.zoomFitAnchor = anchor
         this.zoomFitPending = true
+        // Fit must measure the committed scene, not the previous SVG while a
+        // new layout is being computed off the UI thread.
+        if (this.infrastructureGeometry?.waiting || (this.startup?.loading && this.topologySyncInProgress)) return
         this.zoomFitTimeoutID = window.setTimeout(() => {
             this.zoomFitTimeoutID = 0
             this.zoomFitAnimationFrameID = window.requestAnimationFrame(() => {
@@ -3338,7 +3486,7 @@ export class Topology extends React.Component<Props, {}> {
                     this.applyZoomFit(undefined, this.zoomFitMaxScale, this.zoomFitMinScale, anchor)
                 })
             })
-        }, animDuration)
+        }, this.startup?.loading ? 0 : animDuration)
     }
 
     currentZoom(): number {
@@ -3353,11 +3501,11 @@ export class Topology extends React.Component<Props, {}> {
         if (!this.svg || !this.g) {
             return
         }
-        if (manual) this.viewportManuallyAdjusted = true
+        if (manual) { this.viewportManuallyAdjusted = true; this.branchViewportAnchor = undefined }
         this.cancelScheduledZoomFit()
         const current = (this.svg.node() as any).__zoom || zoomIdentity
         const viewSize = this.viewSize()
-        const nextScale = Math.max(0.1, Math.min(1.5, scale))
+        const nextScale = Math.max(0.02, Math.min(1.5, scale))
         const centerX = viewSize.width / 2
         const centerY = viewSize.height / 2
         const sourceScale = current.k || 1
@@ -3367,7 +3515,7 @@ export class Topology extends React.Component<Props, {}> {
             .translate(centerX - sourceX * nextScale, centerY - sourceY * nextScale)
             .scale(nextScale)
         if (animate) {
-            this.svg.transition().duration(animDuration).call(this.zoom.transform, nextTransform)
+            this.svg.transition().duration(this.startup?.loading ? 0 : animDuration).call(this.zoom.transform, nextTransform)
         } else {
             this.svg.interrupt().call(this.zoom.transform, nextTransform)
         }
@@ -4162,7 +4310,9 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private nodeClicked(d: D3Node) {
-        event.stopPropagation()
+        this.branchViewportAnchor = undefined
+        event?.stopPropagation()
+        this.hoverPreview?.hide()
         // Selection must never be followed by an older scene Fit, in either layer.
         this.cancelScheduledZoomFit()
         this.svg.interrupt()
@@ -4255,6 +4405,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private moveTo(x: number, y: number) {
+        this.branchViewportAnchor = undefined
         this.cancelScheduledZoomFit()
         const scale = topologyAutoFitMaxScale
         var viewSize = this.viewSize()
@@ -4277,6 +4428,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     centerNode(node: Node) {
+        this.branchViewportAnchor = undefined
         this.cancelScheduledZoomFit()
         if (!node) {
             return
@@ -4287,12 +4439,12 @@ export class Topology extends React.Component<Props, {}> {
             return
         }
         const current = (this.svg.node() as any)?.__zoom || zoomIdentity
-        const scale = Math.max(0.1, Math.min(1.5, current.k || 1))
+        const scale = Math.max(0.02, Math.min(1.5, current.k || 1))
         const viewSize = this.viewSize()
         const transform = zoomIdentity
             .translate(viewSize.width / 2 - scale * d.x, viewSize.height / 2 - scale * d.y)
             .scale(scale)
-        this.svg.transition().duration(animDuration).call(this.zoom.transform, transform)
+        this.svg.transition().duration(this.startup?.loading ? 0 : animDuration).call(this.zoom.transform, transform)
     }
 
     clearInfrastructureFocus() {
@@ -4719,7 +4871,7 @@ export class Topology extends React.Component<Props, {}> {
             .scale(scale)
         this.svg
             .transition()
-            .duration(animDuration)
+            .duration(this.startup?.loading ? 0 : animDuration)
             .call(this.zoom.transform, t)
     }
 
@@ -4942,9 +5094,14 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private linkDisplayOpacity(link: Link): number {
-        // Group cards represent many independent interfaces, not one measured
-        // connection. Selection and all-links mode must not restore their fan-out.
-        if (this.isInfrastructureGroupLink(link)) return 0
+        // Group selection alone never selects its children. A real, explicitly
+        // selected bridge may reveal each collected relation to a collapsed
+        // endpoint; the group is only its drawing anchor, never a measurement.
+        if (this.isInfrastructureGroupLink(link)) {
+            const original = this.links?.get(link.id) || link
+            if (![original.source, original.target].some(node => node.state?.selected && !node.data?.IsTopologyGroup
+                && ['bridge', 'ovsbridge', 'openvswitch'].includes(String(node.data?.Type || '').toLowerCase()))) return 0
+        }
         if (!this.isLinkVisible(link)) {
             return 0
         }
@@ -5065,6 +5222,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private overNode(id: string, active: boolean) {
+        if (active && this.viewportGestureActive) return false
         var d = this.d3nodes.get(id)
         if (!d) {
             return false
@@ -5072,13 +5230,20 @@ export class Topology extends React.Component<Props, {}> {
 
         var opacity = active ? 1 : 0
 
-        if (active) {
+        if (active && d.data.type === WrapperType.Group) {
             select("#node-" + id).raise()
         }
 
         select("#node-overlay-" + id)
             .style("opacity", opacity)
-        this.syncTopologyRelationEmphasis(active ? id : undefined)
+        if (active) this.relationHoveredID = id
+        else if (this.relationHoveredID === id) this.relationHoveredID = undefined
+        // Leave and enter occur together when crossing adjacent cards. Paint
+        // the final target once, without clearing/reapplying the whole scene.
+        if (!this.relationHoverFrame) this.relationHoverFrame = window.requestAnimationFrame(() => {
+            this.relationHoverFrame = 0
+            this.syncTopologyRelationEmphasis(this.relationHoveredID)
+        })
     }
 
     private isLinkVisible(link: Link): boolean {
@@ -5091,7 +5256,7 @@ export class Topology extends React.Component<Props, {}> {
 
         return link.tags.some(tag => (this.linkTagStates.get(tag) === LinkTagState.Visible) ||
             this.linkTagStates.get(tag) === LinkTagState.EventBased &&
-            (link.source.state.selected || link.target.state.selected))
+            this.isLinkNodeSelected(link))
     }
 
     private searchMetadata(data: any, values: Map<any, boolean>, remaining: number): boolean {
@@ -5135,11 +5300,11 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private prepareLevelLabel(d: LevelRect) {
-        const label = this.gLevelLabels.selectAll<SVGGElement, LevelRect>('g.level-label').filter(level => level.weight === d.weight)
         const fullTitle = this.weightTitles.get(d.weight) || 'Level ' + d.weight
         const key = `${fullTitle}:${this.levelLabelIcon(fullTitle, d.weight)}`
         const cached = this.levelGuideMetrics.get(d.weight)
         if (cached?.key === key) return cached
+        const label = this.gLevelLabels.selectAll<SVGGElement, LevelRect>('g.level-label').filter(level => level.weight === d.weight)
         const previousDisplay = label.style('display')
         label.style('display', null)
         const title = label.select('text.level-label-title')
@@ -5163,14 +5328,23 @@ export class Topology extends React.Component<Props, {}> {
 
     private showLevelLabel(d: LevelRect) {
         const label = this.gLevelLabels.selectAll<SVGGElement, LevelRect>('g.level-label').filter(level => level.weight === d.weight)
+        if (label.empty()) return
         const layout = this.levelGuideLayout.get(d.weight)
-        if (label.empty() || !layout) return
+        if (!layout) return
+        const metrics = this.prepareLevelLabel(d)
+        if (layout.visible) {
+            const centerY = d.bb.y + d.bb.height / 2
+            label.attr('transform', `translate(${-this.absTransformX},${centerY}) scale(${this.levelLabelScale()})`)
+        }
+        const paintKey = JSON.stringify([layout.visible, layout.compact, layout.expandedHeight, layout.members, metrics.key])
+        const element = label.node()!
+        // Pan changes position, not icon/title content or accessibility text.
+        // Key by element so a newly mounted lane is always fully initialized.
+        if (this.levelGuidePaintKeys.get(element) === paintKey) return
+        this.levelGuidePaintKeys.set(element, paintKey)
         label.interrupt().style('opacity', 1).style('display', layout.visible ? null : 'none')
             .classed('level-label-compact', layout.compact).attr('aria-hidden', layout.visible ? null : 'true')
         if (!layout.visible) return
-        const metrics = this.prepareLevelLabel(d)
-        const centerY = d.bb.y + d.bb.height / 2
-        label.attr('transform', `translate(${-this.absTransformX},${centerY}) scale(${this.levelLabelScale()})`)
         const height = layout.compact ? layerGuideCompactHeight : layout.expandedHeight
         const contentHeight = layerGuideIconPixels + 8 + metrics.titleHeight
         const iconCenterY = layout.compact ? 0 : -contentHeight / 2 + layerGuideIconPixels / 2
@@ -5348,6 +5522,29 @@ export class Topology extends React.Component<Props, {}> {
         this.updateLevelLabelBackdrop()
     }
 
+    private scheduleViewportPaint(transform: { x: number; y: number; k: number; toString(): string }) {
+        this.viewportTransform = transform
+        if (this.viewportPaintFrame) return
+        this.viewportPaintFrame = window.requestAnimationFrame(() => {
+            this.viewportPaintFrame = 0
+            this.flushViewportPaint()
+        })
+    }
+
+    private flushViewportPaint() {
+        if (this.viewportPaintFrame) window.cancelAnimationFrame(this.viewportPaintFrame)
+        this.viewportPaintFrame = 0
+        const transform = this.viewportTransform
+        this.viewportTransform = undefined
+        if (!transform) return
+        this.g.attr('transform', transform.toString())
+        this.showAllLevelLabels()
+        if (this.viewportCaptionScale !== transform.k) {
+            this.g.classed('is-topology-overview', transform.k <= 0.2)
+            this.updateTopologyHostCaptions()
+        }
+    }
+
     private levelLabelScale(): number {
         return 1 / this.currentZoom()
     }
@@ -5501,12 +5698,12 @@ export class Topology extends React.Component<Props, {}> {
             .attr('y2', (d: LevelRect) => (separators.get(d.weight) ?? d.bb.y) - d.bb.y)
 
         levelEnter.transition()
-            .duration(animDuration)
+            .duration(this.startup?.loading ? 0 : animDuration)
             .style("opacity", 1)
             .on('end', () => this.showAllLevelLabels())
 
         level.transition()
-            .duration(animDuration)
+            .duration(this.startup?.loading ? 0 : animDuration)
             .style("opacity", 1)
             .on('end', () => this.showAllLevelLabels())
             .attr("transform", (d: LevelRect) => `translate(${d.bb.x},${d.bb.y})`)
@@ -5544,11 +5741,11 @@ export class Topology extends React.Component<Props, {}> {
         hieraLink.exit().remove()
 
         hieraLinkEnter.transition()
-            .duration(animDuration)
+            .duration(this.startup?.loading ? 0 : animDuration)
             .style("opacity", 1)
 
         hieraLink.transition()
-            .duration(this.infrastructureLayoutTransition ? 0 : animDuration)
+            .duration(this.infrastructureLayoutTransition || this.startup?.loading ? 0 : animDuration)
             .attr("d", hieraLinker)
             .style("opacity", 1)
     }
@@ -5610,7 +5807,7 @@ export class Topology extends React.Component<Props, {}> {
             .attr('title', captionName)
         this.updateTopologyHostCaptions()
         this.renderKubernetesNamespaceRegions()
-        entered.style('opacity', 0).transition().duration(animDuration).style('opacity', 1)
+        entered.style('opacity', 0).transition().duration(this.startup?.loading ? 0 : animDuration).style('opacity', 1)
     }
 
     private renderKubernetesNamespaceRegions() {
@@ -5633,6 +5830,7 @@ export class Topology extends React.Component<Props, {}> {
     private updateTopologyHostCaptions() {
         if (!this.gGroupRegions) return
         const scale = this.currentZoom()
+        this.viewportCaptionScale = scale
         this.gGroupRegions.selectAll('g.topology-host-caption')
             .style('display', (region: TopologyGroupRegion) => region.bounds
                 && (region.bounds.right - region.bounds.left) * scale >= 128 ? 'inline' : 'none')
@@ -5714,7 +5912,7 @@ export class Topology extends React.Component<Props, {}> {
             var bgRect = g.select("rect.group-brace-bg-rect")
             if (animated) {
                 bgRect = bgRect.transition()
-                    .duration(animDuration)
+                    .duration(this.startup?.loading ? 0 : animDuration)
                     .style("opacity", 0)
             } else {
                 bgRect.style("opacity", 0)
@@ -5728,7 +5926,7 @@ export class Topology extends React.Component<Props, {}> {
             var ownerBgRect = g.select("rect.group-brace-owner-bg-rect")
             if (animated) {
                 ownerBgRect = ownerBgRect.transition()
-                    .duration(animDuration)
+                    .duration(this.startup?.loading ? 0 : animDuration)
                     .style("opacity", 0)
             } else {
                 ownerBgRect.style("opacity", 0)
@@ -5742,7 +5940,7 @@ export class Topology extends React.Component<Props, {}> {
             var brace = g.select("path.group-brace-left")
             if (animated) {
                 brace = brace.transition()
-                    .duration(animDuration)
+                    .duration(this.startup?.loading ? 0 : animDuration)
                     .style("opacity", 0)
             } else {
                 brace.style("opacity", 0)
@@ -5752,7 +5950,7 @@ export class Topology extends React.Component<Props, {}> {
             brace = g.select("path.group-brace-right")
             if (animated) {
                 brace = brace.transition()
-                    .duration(animDuration)
+                    .duration(this.startup?.loading ? 0 : animDuration)
                     .style("opacity", 0)
             } else {
                 brace.style("opacity", 0)
@@ -5762,7 +5960,7 @@ export class Topology extends React.Component<Props, {}> {
             brace = g.select("path.group-brace-bg")
             if (animated) {
                 brace = brace.transition()
-                    .duration(animDuration)
+                    .duration(this.startup?.loading ? 0 : animDuration)
             }
 
             brace
@@ -5772,7 +5970,7 @@ export class Topology extends React.Component<Props, {}> {
 
             if (animated && d.wrapped.state.expanded) {
                 brace = brace.transition()
-                    .duration(animDuration)
+                    .duration(this.startup?.loading ? 0 : animDuration)
                     .style("opacity", 0)
             } else {
                 brace.style("opacity", 0)
@@ -5785,7 +5983,7 @@ export class Topology extends React.Component<Props, {}> {
         }
 
         groupEnter.transition()
-            .duration(animDuration)
+            .duration(this.startup?.loading ? 0 : animDuration)
             .style("opacity", 1)
 
         groupEnter.append("rect")
@@ -5836,14 +6034,12 @@ export class Topology extends React.Component<Props, {}> {
         let node = this.gNodes.selectAll<SVGGElement, D3Node>('g.node')
             .interrupt().data(root.descendants().filter((d: D3Node) =>
                 d.data.type !== WrapperType.Hidden && d.data.wrapped !== this.root), (d: D3Node) => d.data.id)
-        node.exit().classed('topology-node-exiting', true).transition().duration(animDuration).style('opacity', 0)
+        node.exit().classed('topology-node-exiting', true).transition().duration(this.startup?.loading ? 0 : animDuration).style('opacity', 0)
             .on('end.dispose', (_d, index, elements) => this.unmountNodeContent(elements[index])).remove()
         const entered = node.enter().append('g').attr('id', d => 'node-' + d.data.id)
             .attr('class', nodeClass).style('opacity', 0).attr('transform', d => `translate(${d.x},${d.y})`)
             .on('click', d => this.nodeClicked(d)).on('dblclick', d => this.nodeDoubleClicked(d))
             .on('contextmenu', d => { event.preventDefault(); this.showNodeContextMenu(d) })
-            .on('mouseenter', d => this.overNode(d.data.id, true))
-            .on('mouseleave', d => this.overNode(d.data.id, false))
         entered.append('rect').attr('class', 'node-card-bg').attr('rx', 14).attr('ry', 14)
         entered.append('g').attr('class', 'node-object-content')
         entered.append('g').attr('class', 'node-capture-status').attr('pointer-events', 'none')
@@ -5851,6 +6047,13 @@ export class Topology extends React.Component<Props, {}> {
         const pinned = entered.append('g').attr('class', 'node-pinned').style('opacity', 0).attr('pointer-events', 'none')
         pinned.append('text').text('\uf3c5')
         node = entered.merge(node).attr('class', nodeClass)
+        // Bind on the merged selection: normal resources and group summaries,
+        // including cards retained/replaced by live updates, share this path.
+        node.on('mouseenter', function (d) {
+            self.overNode(d.data.id, true)
+            const card = self.hoverPreviewCards.get(d.data.id)
+            if (card) self.hoverPreview?.show(card, this)
+        }).on('mouseleave', d => { this.overNode(d.data.id, false); this.hoverPreview?.leave() })
         // Group distinction comes from its rim, not stacked decorations.
         node.selectAll('rect.node-group-backplate').remove()
         node.select('rect.node-card-bg').attr('x', d => -self.topologyLayoutCardWidth(d) / 2)
@@ -5858,7 +6061,7 @@ export class Topology extends React.Component<Props, {}> {
             .attr('width', d => self.topologyLayoutCardWidth(d)).attr('height', d => self.topologyLayoutCardHeight(d))
         node.select('g.node-pinned text').attr('y', d => -self.topologyLayoutCardHeight(d) / 2 - 12)
         this.renderNodeContents(node, metricsIndex)
-        node.transition().duration(this.infrastructureLayoutTransition ? 0 : animDuration).style('opacity', 1).attr('transform', d => `translate(${d.x},${d.y})`)
+        node.transition().duration(this.infrastructureLayoutTransition || this.startup?.loading ? 0 : animDuration).style('opacity', 1).attr('transform', d => `translate(${d.x},${d.y})`)
         node.filter(d => d.data.wrapped.state.selected).raise()
         this.renderTopologyGroupRegions(d => this.topologyLayoutCardWidth(d), d => this.topologyLayoutCardHeight(d))
         this.renderInfrastructureVMBundles()
@@ -5895,6 +6098,9 @@ export class Topology extends React.Component<Props, {}> {
                         ? topologyInventoryData(resource, self.props.moldInventory, self.props.vmDetailMap) : undefined }
             })
             const key = JSON.stringify([model, attrs.icon, attrs.iconClass, attrs.href])
+            const card = { id: d.data.id, model, icon: attrs.icon, iconClass: attrs.iconClass, href: attrs.href }
+            self.hoverPreviewCards?.set(d.data.id, card)
+            if (this.parentElement) self.hoverPreview?.updateCard(card, this.parentElement)
             if (self.objectCardRenderKeys.get(this) === key) return
             self.objectCardRenderKeys.set(this, key)
             self.reactRoots.render(<TopologyNodeCard model={model} icon={attrs.icon} iconClass={attrs.iconClass} href={attrs.href} />, this)
@@ -5951,20 +6157,26 @@ export class Topology extends React.Component<Props, {}> {
             parent: (node: D3Node) => node.parent,
             children: (node: D3Node) => node.children || []
         }
+        const cache = this.relationHierarchyIDs || (this.relationHierarchyIDs = new WeakMap())
+        const toggle = function (element: Element, name: string, active: boolean) {
+            if (element.classList.contains(name) !== active) element.classList.toggle(name, active)
+        }
         this.gHieraLinks.selectAll<SVGPathElement, any>('path.hiera-link')
-            .classed('is-related', edge => {
-                const ids = topologyHierarchyEdgeIDs(edge.source, edge.target, hierarchyAccess)
+            .each(function (edge) {
+                let ids = cache.get(edge)
+                if (!ids) { ids = topologyHierarchyEdgeIDs(edge.source, edge.target, hierarchyAccess); cache.set(edge, ids) }
                 const hit = focused.has(ids.source) || ids.targets.some(id => focused.has(id) || groupMembers.has(id))
                 if (hit) { related.add(ids.source); ids.targets.forEach(id => related.add(id)) }
-                return hit
+                toggle(this, 'is-related', hit)
             })
-        this.gLinks.selectAll<SVGPathElement, Link>('path.link').classed('is-related', edge => {
+        this.gLinks.selectAll<SVGPathElement, Link>('path.link').each(function (edge) {
             const hit = focused.has(edge.source.id) || focused.has(edge.target.id)
             if (hit) { related.add(edge.source.id); related.add(edge.target.id) }
-            return hit
+            toggle(this, 'is-related', hit)
         })
-        this.g.classed('has-relation-focus', focused.size > 0)
-        this.gNodes.selectAll<SVGGElement, D3Node>('g.node').classed('is-related', node => related.has(node.data.id))
+        const scene = this.g.node()
+        if (scene) toggle(scene, 'has-relation-focus', focused.size > 0)
+        this.gNodes.selectAll<SVGGElement, D3Node>('g.node').each(function (node) { toggle(this, 'is-related', related.has(node.data.id)) })
     }
 
     private linkClass(d: Link) {
@@ -6021,7 +6233,9 @@ export class Topology extends React.Component<Props, {}> {
 
     private updateInfrastructureTrafficRoutes(links: Link[]) {
         if (this.nodeTagActive.toLowerCase() === 'kubernetes') {
-            this.infrastructureTrafficRoutes.clear()
+            // Routes may be shared with the worker/result cache. Leaving the
+            // layer must not empty the cached Infrastructure scene in place.
+            this.infrastructureTrafficRoutes = new Map()
             this.infrastructureTrafficRouteKey = ''
             return
         }
@@ -6045,8 +6259,15 @@ export class Topology extends React.Component<Props, {}> {
         const regions = this.infrastructureCompactPlan?.bundles || []
         const key = JSON.stringify([cards, edges, edges.map(edge => preferred.get(edge.id)?.path), regions])
         if (key === this.infrastructureTrafficRouteKey) return
+        const routes = this.infrastructureTrafficRouteCache.get(key) || (this.infrastructureGeometry
+            ? this.infrastructureGeometry.traffic(key, { kind: 'traffic', cards, edges, preferred, regions })
+            : routeInfrastructureTraffic(cards, edges, preferred, regions))
+        if (!routes) return false
         this.infrastructureTrafficRouteKey = key
-        this.infrastructureTrafficRoutes = routeInfrastructureTraffic(cards, edges, preferred, regions)
+        this.infrastructureTrafficRoutes = routes
+        this.infrastructureTrafficRouteCache.delete(key)
+        this.infrastructureTrafficRouteCache.set(key, this.infrastructureTrafficRoutes)
+        if (this.infrastructureTrafficRouteCache.size > 4) this.infrastructureTrafficRouteCache.delete(this.infrastructureTrafficRouteCache.keys().next().value!)
     }
 
     private infrastructureTrafficLabelSlots(links: Link[]) {
@@ -6253,29 +6474,28 @@ export class Topology extends React.Component<Props, {}> {
         }
         const linker = (d: Link) => wrapperLink(d, 55)
 
-        // Omit the line, overlay, label and hit area together. The independent
-        // hierarchy renderer continues to show the group's structural links.
-        var visibleLinks = this.visibleLinks().filter(link => !this.isInfrastructureGroupLink(link))
-        this.updateInfrastructureTrafficRoutes(visibleLinks)
+        // Prepare collected proxy paths too: selecting a bridge must reveal
+        // them immediately, without a new layout or invented group totals.
+        var visibleLinks = this.visibleLinks()
+        if (this.updateInfrastructureTrafficRoutes(visibleLinks) === false) return
 
         const linkOverlayClass = (d: Link) => new Array<string>().concat("link-overlay",
             d.state.selected ? "link-overlay-selected" : "").join(" ")
 
         var linkOverlay = this.gLinkOverlays.selectAll('path.link-overlay')
-            .interrupt()
+            .interrupt().interrupt('link-geometry')
             .data(visibleLinks, (d: Link) => d.id)
         var linkOverlayEnter = linkOverlay.enter()
             .append('path')
             .attr("id", (d: Link) => "link-overlay-" + d.id)
             .attr("class", linkOverlayClass)
+            .attr('d', linkPath)
             .style("opacity", 0)
         linkOverlay.exit().remove()
 
         linkOverlay = linkOverlay.merge(linkOverlayEnter)
 
         linkOverlay
-            .transition()
-            .duration(this.infrastructureLayoutTransition ? 0 : animDuration)
             .style("opacity", (d: Link) => {
                 const displayOpacity = this.linkDisplayOpacity(d)
                 if (displayOpacity === 0) {
@@ -6283,28 +6503,35 @@ export class Topology extends React.Component<Props, {}> {
                 }
                 return d.state.selected || this.isLinkNodeSelected(d) || this.isActiveContainerMiniLink(d) ? 1 : 0
             })
+            .transition('link-geometry')
+            .duration(this.infrastructureLayoutTransition || this.startup?.loading ? 0 : animDuration)
             .attr("d", linkPath)
 
         var link = this.gLinks.selectAll('path.link')
-            .interrupt()
+            .interrupt().interrupt('link-geometry')
             .data(visibleLinks, (d: Link) => d.id)
 
         var linkEnter = link.enter()
             .append('path')
             .attr("id", (d: Link) => "link-" + d.id)
             .attr("class", "link")
+            .attr('d', linkPath)
             .style("opacity", 0)
+        linkEnter.append('title')
         link.exit().remove()
 
         link = link.merge(linkEnter)
+        link.select('title').text((d: Link) => this.linkTrafficTooltip(d))
         link
             .attr("class", (d: Link) => isVisible(d) ? this.linkClass(d) : 'link')
             .attr('data-source-id', (d: Link) => d.data?.KubernetesPodOwnershipGuide || d.data?.KubernetesStorageBindingLink ? d.source.id : null)
             .attr('data-target-id', (d: Link) => d.data?.KubernetesPodOwnershipGuide || d.data?.KubernetesStorageBindingLink ? d.target.id : null)
             .attr('data-storage-binding', (d: Link) => d.data?.KubernetesStorageBindingLink ? 'true' : null)
-            .transition()
-            .duration(this.infrastructureLayoutTransition ? 0 : animDuration)
             .style("opacity", (d: Link) => this.linkDisplayOpacity(d))
+            // Selection only changes opacity. Keep its default interrupt from
+            // cancelling the endpoint animation halfway through an expansion.
+            .transition('link-geometry')
+            .duration(this.infrastructureLayoutTransition || this.startup?.loading ? 0 : animDuration)
             .attr("d", linkPath)
 
         const linkLabelClass = (d: Link) => new Array<string>().concat("link-label",
@@ -6515,7 +6742,7 @@ export class Topology extends React.Component<Props, {}> {
         })
 
         var linkWrap = this.gLinkWraps.selectAll('path.link-wrap')
-            .interrupt()
+            .interrupt().interrupt('link-geometry')
             .data(visibleLinks, (d: Link) => d.id)
         linkWrap.exit().remove()
         let hoveredCompactLink: Link | undefined
@@ -6530,6 +6757,7 @@ export class Topology extends React.Component<Props, {}> {
         var linkWrapEnter = linkWrap.enter()
             .append('path')
             .attr("class", "link-wrap")
+            .attr('d', linkPath)
         linkWrap = linkWrap.merge(linkWrapEnter)
         linkWrap
             .on("click", (d: Link) => this.linkClicked(compactHitLink(d)))
@@ -6551,14 +6779,16 @@ export class Topology extends React.Component<Props, {}> {
             })
         linkWrap
             .style("pointer-events", (d: Link) => this.linkHitPointerEvents(d))
-            .transition()
-            .duration(this.infrastructureLayoutTransition ? 0 : animDuration)
+            .transition('link-geometry')
+            .duration(this.infrastructureLayoutTransition || this.startup?.loading ? 0 : animDuration)
             .attr("d", linkPath)
 
         this.syncContainerMiniCardActiveClass()
     }
 
     private unmountNodeContent(element: Element) {
+        const id = element.getAttribute('id')?.replace(/^node-/, '')
+        if (id) this.hoverPreviewCards.delete(id)
         select(element).selectAll<Element, unknown>('g.node-object-content, g.node-exco, g.node-capture-status, div.node-group-navigator-root')
             .each((_d, index, elements) => {
                 this.objectCardRenderKeys.delete(elements[index])
@@ -6594,7 +6824,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private deferProblemViewportRender(): boolean {
-        if (!this.problemViewportMoving) return false
+        if (!this.problemViewportMoving && !this.viewportGestureActive) return false
         this.problemViewportRenderPending = true
         return true
     }
@@ -6604,16 +6834,35 @@ export class Topology extends React.Component<Props, {}> {
         if (!this.problemViewportRenderPending || this.problemViewportRenderFrame) return
         this.problemViewportRenderFrame = window.requestAnimationFrame(() => {
             this.problemViewportRenderFrame = 0
-            if (this.problemViewportMoving) return
+            if (this.problemViewportMoving || this.viewportGestureActive) return
             this.problemViewportRenderPending = false
             this.renderTree()
         })
     }
 
     renderTree() {
-        // Graph data continues to update. Coalesce layout/DOM work while the
-        // problem viewport is moving, then paint its latest state on release.
+        if (this.startup?.loading && this.topologySyncInProgress) return
+        if (this.startup) this.reactRoots.setStaged(this.startup.loading)
+        if (this.startup?.loading) this.startup.invalidate()
+        // Keep receiving data during every pan/zoom, but paint the latest
+        // scene once on release instead of rebuilding it beneath the gesture.
         if (this.deferProblemViewportRender()) return
+        this.infrastructureGeometry?.beginFrame()
+        // Preflight against a new hierarchy, keeping the last committed SVG
+        // and its matching endpoints interactive until both worker passes are
+        // ready. Never paint new cards with routes from an older scene.
+        const presentation = {
+            d3nodes: this.d3nodes, groups: new Map(this.groups), nodeGroup: new Map(this.nodeGroup),
+            infrastructureCompactPlan: this.infrastructureCompactPlan,
+            infrastructureCompactKey: this.infrastructureCompactKey,
+            infrastructureCompactVMKey: this.infrastructureCompactVMKey,
+            infrastructureCompactResultKey: this.infrastructureCompactResultKey,
+            infrastructureSceneLayout: this.infrastructureSceneLayout,
+            infrastructureTrafficRouteKey: this.infrastructureTrafficRouteKey,
+            infrastructureTrafficRoutes: this.infrastructureTrafficRoutes,
+            relocatedSwitchPorts: new Set(this.relocatedSwitchPorts)
+        }
+        const retainPresentation = () => { Object.assign(this, presentation); this.visibleLinksCache = undefined }
         this.scheduleLLDPExpiry()
         this.cardWidthCache = new WeakMap()
         this.cardHeightCache = new WeakMap()
@@ -6659,14 +6908,25 @@ export class Topology extends React.Component<Props, {}> {
         })
 
         if (!retainedLayout) {
-            this.applyInfrastructureCompactLayout(root)
+            if (this.applyInfrastructureCompactLayout(root) === false) { retainPresentation(); return }
             // Retain the base positions; connection sorting below may move
             // switch ports as automatic/manual mappings actually change.
             this.infrastructureSceneLayout = layoutKey ? { key: layoutKey,
                 positions: new Map((root.descendants() as D3Node[]).map(node => [node.data.id, { x: node.x, y: node.y }])) } : undefined
         }
         this.layoutSwitchPortsByConnection(root)
+        if (this.infrastructureGeometry && this.updateInfrastructureTrafficRoutes(this.visibleLinks()) === false) {
+            retainPresentation(); return
+        }
+        this.infrastructureGeometry?.finishFrame()
+        if (this.infrastructureGeometry && this.infrastructureCompactPlan
+            && this.infrastructureCompactResultKey !== presentation.infrastructureCompactResultKey) {
+            const { wrappedVMs, rowCount, reason } = this.infrastructureCompactPlan
+            this.props.onInfrastructureVMLayoutResult?.({ wrappedVMs, rowCount, reason })
+        }
 
+        const previousTransition = this.infrastructureLayoutTransition
+        if (this.branchViewportAnchor) this.infrastructureLayoutTransition = true
         this.g.classed('is-infrastructure-scene', this.nodeTagActive.toLowerCase() !== 'kubernetes')
         this.g.classed('is-kubernetes-scene', this.nodeTagActive.toLowerCase() === 'kubernetes')
         this.renderLevels()
@@ -6674,13 +6934,26 @@ export class Topology extends React.Component<Props, {}> {
         this.renderNodes(root, false, resourceMetricsIndex)
         this.renderGroups()
         this.renderLinks()
+        // A zero-duration D3 transition still starts on its next timer frame.
+        // Commit those final SVG positions before moving the camera; otherwise
+        // one frame combines the old cards with the new viewport translation.
+        if (this.branchViewportAnchor) timerFlush()
+        this.infrastructureLayoutTransition = previousTransition
+        if (this.branchViewportAnchor) this.restoreGroupViewport()
         this.refreshTopologyNodeFocus()
         this.applyTopologyNodeFocus()
         this.syncTopologyRelationEmphasis()
 
         this.syncResourceData()
+        this.hoverPreview?.validate(id => this.d3nodes.has(id))
         this.invalidated = false
-        if (this.zoomFitPending) this.zoomFitAfterRender(this.zoomFitMinScale, this.zoomFitMaxScale, this.zoomFitAnchor)
+        if (this.infrastructureDeferredFit) this.zoomFit()
+        else if (this.zoomFitPending) this.zoomFitAfterRender(this.zoomFitMinScale, this.zoomFitMaxScale, this.zoomFitAnchor)
+        this.startup?.settle(async () => {
+            await this.reactRoots.whenIdle()
+            await document.fonts?.ready
+        }, () => !this.topologySyncInProgress && !this.infrastructureGeometry?.waiting && !this.zoomFitPending
+            && !(this.svg?.node() as any)?.__transition)
     }
 
     private createResourceMetricsIndex(allNodes = Array.from(this.nodes.values())) {
@@ -6726,6 +6999,14 @@ export class Topology extends React.Component<Props, {}> {
             >
                 <ResizeObserver
                     onResize={(rect) => { this.onResize(rect) }} />
+                <TopologyStartup ref={startup => { this.startup = startup || undefined }} onReady={() => {
+                    this.reactRoots.setStaged(false); this.forceUpdate()
+                }} />
+                <TopologyHoverPreview ref={preview => { this.hoverPreview = preview || undefined }}
+                    getZoom={() => this.currentZoom()} onInspect={id => {
+                        const node = this.d3nodes.get(id)
+                        if (node) this.nodeClicked(node)
+                    }} />
                 {emptyKubernetesLayer && <div
                     className="topology-empty-layer"
                     role="status"

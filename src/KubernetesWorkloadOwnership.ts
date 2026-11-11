@@ -106,9 +106,12 @@ const findOwnerNode = (owner: any, child: Node, nodes: Node[]): Node | undefined
     const ownerKind = String(owner?.Kind || owner?.kind || '').toLowerCase()
     if (!ownerKind || (!ownerUID && !ownerName)) return undefined
     const candidates = nodes.filter(candidate => {
-        if (String(candidate.data?.Manager || '').toLowerCase() !== 'k8s' || !sameScope(candidate, child)) return false
+        if (String(candidate.data?.Manager || '').toLowerCase() !== 'k8s') return false
         if (resourceType(candidate) !== ownerKind) return false
-        return ownerUID ? resourceUID(candidate) === ownerUID : resourceName(candidate) === ownerName
+        if (ownerUID ? resourceUID(candidate) !== ownerUID : resourceName(candidate) !== ownerName) return false
+        // Scope walks the parent chain. Reject non-matching identities first
+        // instead of repeating that walk for every resource in every cluster.
+        return sameScope(candidate, child)
     })
     return candidates.length === 1 ? candidates[0] : undefined
 }

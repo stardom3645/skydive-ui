@@ -1,0 +1,203 @@
+import { strict as assert } from 'assert'
+import * as fs from 'fs'
+import * as path from 'path'
+import * as ts from 'typescript'
+import * as vm from 'vm'
+import { TOPOLOGY_HOVER_PREVIEW_WIDTH, TOPOLOGY_HOVER_PREVIEW_DELAY, topologyHoverPreviewViewport, topologyHoverPreviewEnabled as enabled, topologyHoverPreviewPosition as position } from '../src/TopologyHoverPreviewLayout'
+
+function previewProbe() {
+    const source = fs.readFileSync(path.resolve(__dirname, '../src/TopologyHoverPreview.tsx'), 'utf8')
+    const ast = ts.createSourceFile('Preview.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const declaration = ast.statements.filter(ts.isClassDeclaration).find(c => c.name?.text === 'TopologyHoverPreview')!
+    const timers = new Map<number, () => void>(), inspected: string[] = [], events: string[] = [], delays: number[] = []
+    let timerID = 0, scale = .2, connected = true, hovered = true, updates = 0
+    const context: any = { React: { PureComponent: class { state: any; constructor(public props: any) {} setState(next: any) { updates++; this.state = { ...this.state, ...next } } }, createRef: () => ({ current: null }),
+            Fragment: 'fragment', createElement: (type: any, props: any, ...children: any[]) => ({ type, props, children }) },
+        createPortal: (tree: any) => tree, Card: 'card', TopologyNodeCard: 'node-card', TOPOLOGY_HOVER_PREVIEW_WIDTH, topologyHoverPreviewPosition: position,
+        topologyHoverPreviewEnabled: enabled, TOPOLOGY_HOVER_PREVIEW_DELAY, topologyHoverPreviewViewport, TOPOLOGY_TOOLTIP_DISMISS_EVENT: 'dismiss', Event: class { constructor(public type: string) {} },
+        document: { querySelectorAll: () => [] },
+        getComputedStyle: () => ({ length: 1, 0: '--topology-object-text', getPropertyValue: () => '#25334b' }),
+        window: { innerWidth: 1000, innerHeight: 700, setTimeout: (fn: () => void, delay: number) => { delays.push(delay); timers.set(++timerID, fn); return timerID }, clearTimeout: (id: number) => timers.delete(id),
+            dispatchEvent: (event: any) => events.push(event.type) } }
+    vm.createContext(context)
+    vm.runInContext(ts.transpile(declaration.getText(ast).replace('export ', '') + '; this.Preview = TopologyHoverPreview',
+        { target: ts.ScriptTarget.ES2018, jsx: ts.JsxEmit.React }), context)
+    const preview = new context.Preview({ getZoom: () => scale, onInspect: (id: string) => inspected.push(id) })
+    const attrs = new Map<string, string>(), paint = new Map<string, string>()
+    const anchor = { get isConnected() { return connected }, matches: () => hovered,
+        querySelector: (selector: string) => {
+            assert.equal(selector, ':scope > .node-card-bg')
+            return { getBoundingClientRect: () => ({ left: 100, right: 100 + 440 * scale, top: 100, bottom: 100 + 384 * scale, width: 440 * scale, height: 384 * scale }) }
+        },
+        setAttribute: (key: string, value: string) => attrs.set(key, value), removeAttribute: (key: string) => attrs.delete(key),
+        style: { setProperty: (key: string, value: string) => paint.set(key, value), removeProperty: (key: string) => paint.delete(key) },
+        getBoundingClientRect: () => ({ left: 100, right: 140, top: 100, bottom: 140, width: 40, height: 40 }) }
+    const card = (id: string): any => ({ id, model: Object.freeze({ name: id, width: 440, height: 384, status: { label: '확인 필요' }, metrics: [{ key: 'cpu', value: '23%' }] }), icon: '' })
+    const flush = () => { const pending = Array.from(timers.values()); timers.clear(); pending.forEach(fn => fn()) }
+    return { preview, anchor, attrs, paint, card, flush, timers, inspected, events, delays, updates: () => updates,
+        zoom: (value: number) => { scale = value }, connected: (value: boolean) => { connected = value }, hovered: (value: boolean) => { hovered = value } }
+}
+
+describe('Topology Hover Preview', () => {
+    it('uses the actual inclusive 20% boundary, independent of the rounded readout', () => {
+        assert.equal(TOPOLOGY_HOVER_PREVIEW_WIDTH, 180)
+        for (const scale of [.1, .19, .1999, .2]) assert.equal(enabled(scale), true)
+        for (const scale of [.200001, .2049, .21, .55, 1, 0, -1, NaN, Infinity]) assert.equal(enabled(scale), false)
+    })
+    it('flips left at the right edge and clamps both vertical edges and small viewports', () => {
+        assert.deepEqual(position({ left: 100, right: 140, top: 100, bottom: 140 }, { width: 360, height: 320 }, { width: 1000, height: 700 }), { left: 100, top: 152 })
+        assert.deepEqual(position({ left: 940, right: 980, top: 660, bottom: 690 }, { width: 360, height: 320 }, { width: 1000, height: 700 }), { left: 632, top: 328 })
+        assert.deepEqual(position({ left: -10, right: 10, top: -10, bottom: 10 }, { width: 224, height: 120 }, { width: 240, height: 136 }), { left: 8, top: 8 })
+    })
+    it('does no rendering for drive-by movement or hover above 20%', () => {
+        const p = previewProbe()
+        for (let i = 0; i < 100; i++) { p.hovered(true); p.preview.show(p.card(String(i)), p.anchor); p.hovered(false); p.preview.leave() }
+        p.flush(); assert.equal(p.updates(), 0); assert.equal(p.timers.size, 0)
+        p.zoom(.200001); p.preview.show(p.card('host'), p.anchor); p.flush()
+        assert.equal(p.updates(), 0); assert.equal(p.events.length, 0)
+    })
+    it('reuses the canonical model and only mounts the final hovered object', () => {
+        const p = previewProbe(), first = p.card('vm'), last = p.card('group')
+        p.preview.show(first, p.anchor); p.preview.show(last, p.anchor)
+        assert.equal(p.timers.size, 1); p.flush()
+        assert.strictEqual(p.preview.state.card, last)
+        assert.equal(p.updates(), 1); assert.deepEqual(p.events, ['dismiss'])
+        p.preview.show(last, p.anchor); assert.equal(p.updates(), 1); assert.equal(p.timers.size, 0)
+    })
+    it('allows crossing onto the preview and inspects the same real object once', () => {
+        const p = previewProbe(); p.preview.show(p.card('nic'), p.anchor); p.flush()
+        p.hovered(false); p.preview.leave(); p.preview.keepOpen(); p.flush()
+        assert.equal(p.preview.state.card.id, 'nic')
+        p.preview.inspect(); assert.deepEqual(p.inspected, ['nic']); assert.equal(p.preview.state.card, undefined)
+    })
+    it('dismisses on leaving both surfaces, movement, or Escape, with no stale reopen', () => {
+        const p = previewProbe(); p.preview.show(p.card('host'), p.anchor); p.flush()
+        p.hovered(false); p.preview.leave(); p.flush(); assert.equal(p.preview.state.card, undefined)
+        p.hovered(true)
+        p.preview.show(p.card('vlan'), p.anchor); p.preview.hide(); p.flush(); assert.equal(p.preview.state.card, undefined)
+        p.preview.show(p.card('bridge'), p.anchor); p.flush()
+        p.preview.onKeyDown({ key: 'Escape' }); assert.equal(p.preview.state.card, undefined)
+        p.preview.show(p.card('vm'), p.anchor); p.zoom(.21); p.flush(); assert.equal(p.preview.state.card, undefined)
+    })
+    it('rejects anchors removed or left during the open delay', () => {
+        for (const change of ['connected', 'hovered'] as const) {
+            const p = previewProbe(); p.preview.show(p.card('host'), p.anchor); p[change](false); p.flush()
+            assert.equal(p.updates(), 0)
+        }
+    })
+    it('coalesces repeated zoom dismissal into a single overlay update', () => {
+        const p = previewProbe(); p.preview.show(p.card('host'), p.anchor); p.flush()
+        for (let i = 0; i < 100; i++) p.preview.hide()
+        assert.equal(p.updates(), 2)
+        assert.equal(p.preview.state.card, undefined)
+        assert.equal(p.timers.size, 0)
+    })
+    it('leaves the next card unobscured and retains the current preview during the next dwell', () => {
+        const anchor = { left: 100, right: 196, top: 100, bottom: 186 }
+        const nextCard = { left: 208, right: 304 }
+        const point = position(anchor, { width: 180, height: 150 }, { width: 1200, height: 700 })
+        assert.ok(point.top >= anchor.bottom || point.top + 150 <= anchor.top || point.left > nextCard.right)
+        const p = previewProbe(), first = p.card('vm-a'), next = p.card('vm-b')
+        p.preview.show(first, p.anchor); p.flush()
+        p.preview.show(next, p.anchor)
+        assert.strictEqual(p.preview.state.card, first, 'retain the current preview until its replacement is ready')
+        assert.deepEqual(p.delays, [300, 300])
+        p.flush(); assert.strictEqual(p.preview.state.card, next)
+    })
+    it('cancels a pending neighbour switch when the pointer returns to the original card', () => {
+        const p = previewProbe(), first = p.card('vm-a')
+        p.preview.show(first, p.anchor); p.flush()
+        p.preview.show(p.card('vm-b'), p.anchor); p.preview.show(first, p.anchor); p.flush()
+        const updated = p.card('vm-a'); p.preview.updateCard(updated, p.anchor)
+        assert.strictEqual(p.preview.state.card, updated)
+    })
+    it('does not restart dwell or switch early when a pending neighbour receives live metrics', () => {
+        const p = previewProbe(), first = p.card('vm-a'), updated = p.card('vm-b')
+        p.preview.show(first, p.anchor); p.flush()
+        p.preview.show(p.card('vm-b'), p.anchor)
+        for (let i = 0; i < 20; i++) {
+            p.preview.show(updated, p.anchor)
+            p.preview.updateCard(updated, p.anchor)
+            assert.strictEqual(p.preview.state.card, first)
+        }
+        assert.deepEqual(p.delays, [300, 300])
+        p.flush(); assert.strictEqual(p.preview.state.card, updated)
+    })
+    it('keeps a stationary hover open through repeated live card and group updates', () => {
+        for (const id of ['host', 'vm', 'nic', 'vlan', 'bridge', 'group']) {
+            const p = previewProbe(); p.preview.show(p.card(id), p.anchor); p.flush()
+            for (let tick = 0; tick < 20; tick++) {
+                const next = p.card(id)
+                p.preview.updateCard(next, p.anchor)
+                p.preview.validate((visible: string) => visible === id)
+                p.preview.leave() // A DOM refresh may emit leave although the pointer still covers the card.
+                p.flush()
+                assert.strictEqual(p.preview.state.card, next)
+            }
+            assert.equal(p.timers.size, 0, 'no keep-alive polling or expiry timer')
+        }
+    })
+    it('uses the newest model when data changes during the initial delay', () => {
+        const p = previewProbe(), next = p.card('group')
+        p.preview.show(p.card('group'), p.anchor); p.preview.updateCard(next, p.anchor); p.flush()
+        assert.strictEqual(p.preview.state.card, next)
+        p.preview.validate(() => false)
+        assert.equal(p.preview.state.card, undefined, 'a removed object closes its preview')
+    })
+    it('does not dismiss on routine layout passes and binds all merged object cards', () => {
+        const source = fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8')
+        const ast = ts.createSourceFile('Topology.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+        const component = ast.statements.filter(ts.isClassDeclaration).find(c => c.name?.text === 'Topology')!
+        const method = (name: string) => component.members.find(m => m.name?.getText(ast) === name)!.getText(ast)
+        for (const name of ['renderTree', 'initTree', 'onResize']) assert.ok(!method(name).includes('hoverPreview?.hide()'))
+        assert.ok(method('renderNodes').indexOf("node.on('mouseenter'") > method('renderNodes').indexOf('entered.merge(node)'))
+        assert.ok(method('renderTree').includes('hoverPreview?.validate'))
+    })
+    it('avoids a visible right panel while ignoring collapsed or off-screen panels', () => {
+        const viewport = { width: 1200, height: 800 }
+        const free = topologyHoverPreviewViewport(viewport, [{ left: 850, right: 1190, top: 64, bottom: 800 }])
+        assert.equal(free.width, 842)
+        const point = position({ left: 780, right: 820, top: 400, bottom: 450 }, { width: 180, height: 150 }, free)
+        assert.ok(point.left + 180 < 850)
+        assert.deepEqual(topologyHoverPreviewViewport(viewport, [{ left: 1200, right: 1200, top: 64, bottom: 800 },
+            { left: 850, right: 1190, top: 900, bottom: 1000 }]), viewport)
+    })
+    it('portals one screen-space halo outside the actual card at 10/15/20%, leaving SVG states and styles untouched', () => {
+        for (const scale of [.1, .15, .2]) {
+            const p = previewProbe(); p.zoom(scale)
+            p.attrs.set('class', 'node node-selected topology-focus-hit infra-focus-hit')
+            p.paint.set('stroke', 'red')
+            p.preview.show(p.card('vm'), p.anchor); p.flush()
+            const halo = p.preview.render().children[0]
+            assert.equal(halo.props.className, 'topology-hover-source-halo')
+            assert.equal(halo.props['aria-hidden'], 'true')
+            assert.equal(halo.props['data-source-id'], 'vm')
+            assert.equal(halo.props.style.left, 99)
+            assert.equal(halo.props.style.width, 440 * scale + 2)
+            assert.equal(halo.props.style.height, 384 * scale + 2)
+            assert.equal(halo.props.style.borderRadius, 14 * (440 * scale) / p.card('vm').model.width + 1)
+            assert.equal(p.attrs.size, 1); assert.equal(p.paint.size, 1)
+            assert.equal(p.attrs.get('class'), 'node node-selected topology-focus-hit infra-focus-hit')
+            assert.equal(p.paint.get('stroke'), 'red')
+            p.preview.hide()
+            assert.equal(p.preview.render(), null)
+            assert.equal(p.preview.state.source, undefined)
+        }
+    })
+    it('keeps the halo tied to the visible preview throughout delayed candidate replacement', () => {
+        const p = previewProbe()
+        p.preview.show(p.card('vm-a'), p.anchor); p.flush()
+        p.preview.show(p.card('vm-b'), p.anchor)
+        assert.equal(p.preview.render().children[0].props['data-source-id'], 'vm-a')
+        p.flush()
+        assert.equal(p.preview.render().children[0].props['data-source-id'], 'vm-b')
+        p.preview.suspend()
+        assert.equal(p.preview.render(), null)
+    })
+    it('suppresses pending and new previews throughout a pan or zoom gesture', () => {
+        const p = previewProbe(); p.preview.show(p.card('vm'), p.anchor); p.preview.suspend(); p.flush()
+        p.preview.show(p.card('group'), p.anchor); p.flush(); assert.equal(p.preview.state.card, undefined)
+        p.preview.resume(); p.preview.show(p.card('group'), p.anchor); p.flush()
+        assert.equal(p.preview.state.card.id, 'group')
+    })
+})

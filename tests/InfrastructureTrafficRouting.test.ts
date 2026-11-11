@@ -75,8 +75,8 @@ describe('Infrastructure traffic card avoidance', () => {
         const blocked = routeInfrastructureTraffic(blockedCards, edges)
         edges.forEach(edge => assert.equal(routeCardHits(edge, blocked.get(edge.id)!.points, blockedCards), 0))
         assert.ok(edges.some(edge => blocked.get(edge.id)!.path !== open.get(edge.id)!.path))
-        assert.equal(blocked.get('bridge-0-router-0')!.path, open.get('bridge-0-router-0')!.path,
-            'an unobstructed branch must not follow the detour needed by another member of the row')
+        assert.ok(blocked.get('bridge-0-router-0')!.points.every(p => p.x >= bridges[0].x && p.x <= routers[0].x),
+            'a coordinated clear curve stays local rather than joining a perimeter bus')
         const restored = routeInfrastructureTraffic(cards.slice().reverse(), edges.slice().reverse())
         edges.forEach(edge=>assert.equal(restored.get(edge.id)!.path, open.get(edge.id)!.path))
         assert.equal(JSON.stringify(cards), before)
@@ -358,6 +358,7 @@ describe('Infrastructure traffic routing integration', () => {
         vm.runInContext(ts.transpile(`class Probe { ${method.getText(ast)} }; this.Probe = Probe`, { target: ts.ScriptTarget.ES2018 }), context)
         const probe = new context.Probe(), cards = [card('nic', 0, 1000), card('port', 1600, 0), card('host', 800, 500, 580, 440)]
         Object.assign(probe, { nodeTagActive: 'infrastructure', infrastructureTrafficRouteKey: '',
+            infrastructureTrafficRouteCache: new Map(),
             relocatedSwitchPorts: new Set(),
             infrastructureTrafficRoutes: new Map(), topologyEdgeBounds: (node: any) => ({ x: node.x, y: node.y, width: node.width, height: node.height }),
             topologyLaneItem: () => ({ above: 0, below: 0 }), isLinkVisible: () => true, linkDisplayOpacity: () => 1,
@@ -373,6 +374,14 @@ describe('Infrastructure traffic routing integration', () => {
         probe.d3nodes.get('host').x += 100
         probe.updateInfrastructureTrafficRoutes(links)
         assert.equal(computations, 2)
+        const movedRoutes = probe.infrastructureTrafficRoutes
+        probe.d3nodes.get('host').x -= 100
+        probe.updateInfrastructureTrafficRoutes(links)
+        assert.equal(computations, 2, 'reopening a prior geometry reuses its exact independent paths')
+        probe.d3nodes.get('host').x += 100
+        probe.updateInfrastructureTrafficRoutes(links)
+        assert.strictEqual(probe.infrastructureTrafficRoutes, movedRoutes)
+        assert.equal(computations, 2)
         const previous = probe.infrastructureTrafficRoutes.get('relation:nic-port')
         probe.infrastructureCompactPlan = { routes: new Map([['relation:nic-port', previous], ['unrelated', previous]]) }
         probe.d3nodes.get('port').x += 400
@@ -386,5 +395,11 @@ describe('Infrastructure traffic routing integration', () => {
         probe.updateInfrastructureTrafficRoutes(links)
         assert.equal(computations, 3)
         assert.equal(probe.infrastructureTrafficRoutes.size, 0)
+        probe.nodeTagActive = 'infrastructure'
+        for (let i = 0; i < 6; i++) {
+            probe.d3nodes.get('host').x += 100
+            probe.updateInfrastructureTrafficRoutes(links)
+        }
+        assert.equal(probe.infrastructureTrafficRouteCache.size, 4, 'bound retained geometry as objects move')
     })
 })

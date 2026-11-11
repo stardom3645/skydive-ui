@@ -203,8 +203,8 @@ const TopologyVMStateTile = ({ model }: { model: TopologyNodePresentation }) => 
  * The default Topology never supplies these options and always renders detail.
  * D3 owns positions and input delegation; this
  * component keeps the same presentation inside one SVG foreignObject. */
-export const TopologyNodeCard = React.memo(({ model, icon, iconClass, href, semanticMode = 'detail', semanticGroup = false, semanticObject = false }: {
-    model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string; semanticMode?: InfrastructureVMSemanticMode; semanticGroup?: boolean; semanticObject?: boolean
+export const TopologyNodeCard = React.memo(({ model, icon, iconClass, href, semanticMode = 'detail', semanticGroup = false, semanticObject = false, showStatusBadges = true }: {
+    model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string; semanticMode?: InfrastructureVMSemanticMode; semanticGroup?: boolean; semanticObject?: boolean; showStatusBadges?: boolean
 }) => {
     if (semanticGroup && model.group && model.children) return <foreignObject className="topology-object-foreign" x={-model.width / 2} y={-model.height / 2}
         width={model.width} height={model.height}>
@@ -306,6 +306,6 @@ export const TopologyNodeCard = React.memo(({ model, icon, iconClass, href, sema
         </article>
     </ConfigProvider>
 </foreignObject>
-    {(!model.group || model.namespaceSummary) && <TopologyStatusBadgeRail badges={model.badges} summary={model.badgeSummary}
+    {(!model.group || model.namespaceSummary) && showStatusBadges && <TopologyStatusBadgeRail badges={model.badges} summary={model.badgeSummary}
         x={model.width / 2 - TOPOLOGY_STATUS_BADGE_RADIUS} y={-model.height / 2 - TOPOLOGY_STATUS_BADGE_RADIUS / 2} />}
 </>})
