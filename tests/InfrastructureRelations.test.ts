@@ -12,6 +12,10 @@ describe('Infrastructure relation evidence', () => {
         assert.equal(infrastructureRelation(edge(vm, nic, 'vownership'))?.type, 'membership')
         assert.equal(infrastructureRelation(edge(vm, host, 'ownership')), undefined)
         assert.equal(infrastructureRelation(edge(vm, nic, 'layer2')), undefined)
+        assert.equal(infrastructureRelation(edge(nic, vm, 'vlayer2'))?.type, 'virtual')
+        assert.equal(infrastructureRelation(edge(nic, vm, 'vlayer2'))?.directed, false)
+        assert.equal(infrastructureRelation(edge(node('sw', 'switch'), node('port', 'switchport')))?.type, 'membership')
+        assert.equal(infrastructureRelation(edge(node('ovs', 'ovsbridge'), node('port', 'ovsport'), 'ownership'))?.type, 'membership')
     })
     it('accepts the verified netlink dummy bridge pair but rejects placeholders and unmatched masters', () => {
         const bridge = node('bridge', 'bridge', { IfIndex: 923 })

@@ -32,8 +32,15 @@ export function infrastructureRelation(edge: RelationEdge): {
     const network = (node: RelationNode) => interfaces.has(type(node)) || verifiedLinuxDummy(node)
     let kind: InfrastructureRelationType | undefined
     if (relation === 'ownership' && a === 'host' && b === 'libvirt') kind = 'placement'
-    else if ((relation === 'ownership' && (a === 'host' && network(edge.target) || a === 'switch' && b === 'switchport'))
+    else if ((relation === 'ownership' && (a === 'host' && network(edge.target) || a === 'switch' && b === 'switchport'
+        || ['ovsbridge', 'openvswitch'].includes(a) && ['ovsport', 'port', 'internal'].includes(b)))
         || (relation === 'vownership' && a === 'libvirt' && network(edge.target))) kind = 'membership'
+    // The LLDP probe records both ownership and layer2 for chassis → port.
+    // This is chassis composition, not another cable or measured traffic hop.
+    else if (relation === 'layer2' && a === 'switch' && b === 'switchport') kind = 'membership'
+    // libvirt enrichInterface/enrichHostDev records NIC → domain as vlayer2;
+    // the inverse vownership edge has a different meaning and is retained.
+    else if (relation === 'vlayer2' && network(edge.source) && b === 'libvirt') kind = 'virtual'
     else if (['layer2', 'vlayer2', 'manual', 'vf', 'mapping', 'patch', 'veth', 'tunnel'].includes(relation)
         && network(edge.source) && network(edge.target)) {
         if ([a, b].includes('dummy') && !verifiedDummyBridge(edge)) return
@@ -44,7 +51,8 @@ export function infrastructureRelation(edge: RelationEdge): {
     const manual = relation === 'manual' || edge.data?.ManualPortMapping || edge.data?.Source === 'manual'
     const lldp = edge.data?.LLDP || String(edge.data?.Probe || '').toLowerCase() === 'lldp'
         || edge.source.data?.LLDP || edge.target.data?.LLDP
-    const evidence = manual ? '수동 포트 매핑' : lldp ? 'LLDP 수집' : [a, b].includes('dummy')
+    const evidence = manual ? '수동 포트 매핑' : lldp ? 'LLDP 수집' : relation === 'vlayer2' && b === 'libvirt'
+        ? 'libvirt 수집 · NIC → VM 연결 구성' : [a, b].includes('dummy')
         ? 'netlink · dummy Driver / IfIndex / MasterIndex' : `수집 관계: ${relation}`
     return { type: kind, label: infrastructureRelationLabels[kind], directed: kind === 'membership' || kind === 'placement', evidence }
 }
