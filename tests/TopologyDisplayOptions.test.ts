@@ -18,6 +18,7 @@ function displayOptionsProbe() {
         TopologyToolbarButton: 'toolbar-button', SettingOutlined: 'settings', InfrastructureVMLayoutControl: 'vm-layout',
         Tooltip: 'tooltip', LinkTagState: { Hidden: 1, EventBased: 2, Visible: 3 }, translate: (key: string) => key,
         AntCheckbox: 'checkbox', AntDropdown: 'dropdown', Button: 'button', EyeOutlined: 'eye', KeyboardArrowDown: 'arrow',
+        AntButton: 'button', DownOutlined: 'down', UpOutlined: 'up',
         clsx: (...values: any[]) => values.filter(Boolean).join(' '),
         localStorage: { setItem: () => undefined },
         saveTopologyDisplayOptions: (value: any) => saved.push(value)
@@ -48,6 +49,19 @@ function findElement(element: any, type: string, label?: string): any {
 }
 
 describe('Topology display options interactions', () => {
+    it('opts into object nodes and rolls back without changing filters, layout or open details', () => {
+        const { panel, refreshes } = displayOptionsProbe()
+        panel.state.isInfrastructurePanelOpen = true
+        for (const checked of [true, false]) {
+            findElement(panel.renderTopologyDisplayOptions({}), 'checkbox', '간결한 객체 노드 (시범)').props.onChange({ target: { checked } })
+            assert.equal(panel.state.infrastructureObjectPilot, checked)
+            assert.equal(panel.state.topologyDisplayOptions.hideDownNodes, false)
+            assert.equal(panel.state.isInfrastructurePanelOpen, true)
+        }
+        assert.equal(refreshes(), 0)
+        panel.isKubernetesLayerActive = () => true
+        assert.equal(findElement(panel.renderTopologyDisplayOptions({}), 'checkbox', '간결한 객체 노드 (시범)'), undefined)
+    })
     it('preserves topology side panels when interacting with the network trigger or search popup', () => {
         for (const selector of ['data-netdive-network-view', 'mold-network-view-popover', 'data-netdive-search', 'ant-select-dropdown']) {
             const { panel } = displayOptionsProbe()

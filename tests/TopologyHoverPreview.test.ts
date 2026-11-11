@@ -39,6 +39,15 @@ function previewProbe() {
 }
 
 describe('Topology Hover Preview', () => {
+    it('previews compact identities at every valid graph scale using the complete legacy model', () => {
+        for (const scale of [.1, .55, 1, 2]) {
+            const p = previewProbe(), card = { ...p.card('host'), compact: true }
+            p.zoom(scale); p.preview.show(card, p.anchor); p.flush()
+            assert.strictEqual(p.preview.state.card.model, card.model)
+            assert.equal(p.preview.state.card.model.metrics[0].value, '23%')
+            p.preview.suspend(); assert.equal(p.preview.state.card, undefined)
+        }
+    })
     it('uses the actual inclusive 20% boundary, independent of the rounded readout', () => {
         assert.equal(TOPOLOGY_HOVER_PREVIEW_WIDTH, 180)
         for (const scale of [.1, .19, .1999, .2]) assert.equal(enabled(scale), true)

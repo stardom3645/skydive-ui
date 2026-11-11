@@ -32,6 +32,7 @@ import { groupViewportTranslation } from './TopologyGroupViewport'
 import { timerFlush } from 'd3-timer'
 import { TopologyCaptureIndicator } from './TopologyCaptureIndicator'
 import { TopologyNodeCard } from './TopologyNodeCard'
+import { InfrastructureObjectNode, InfrastructureNodeView, INFRASTRUCTURE_OBJECT_SIZE, infrastructureObjectNodeEnabled } from './InfrastructureObjectNode'
 import { TopologyHoverPreview, TopologyHoverPreviewCard } from './TopologyHoverPreview'
 import { topologyCardDimensions, topologyNodePresentation, topologyGroupFullyExpanded, topologyNodeStatusPresentation, topologyLayerCardLayouts, TopologyCardLayout } from './TopologyNodePresentation'
 import { topologyLaneBounds, topologyLaneOffsets, topologyLaneSeparators, INFRASTRUCTURE_TRAFFIC_LANE_GAP, INFRASTRUCTURE_HOST_CAPTION_GAP } from './TopologyLaneSpacing'
@@ -633,6 +634,7 @@ interface Props {
     vmNetworkMap?: MoldVMNetworkMap
     moldNetworkFocusID?: string
     infrastructureVMLayout?: InfrastructureVMLayoutMode
+    infrastructureNodeView?: InfrastructureNodeView
     onInfrastructureVMLayoutResult?: (result: { wrappedVMs: number; rowCount: number; reason: string }) => void
     onZoomChange?: (zoom: number) => void
     emptyKubernetesContent?: React.ReactNode
@@ -857,7 +859,9 @@ export class Topology extends React.Component<Props, {}> {
         this.cardWidthCache = new WeakMap()
         this.cardHeightCache = new WeakMap()
         if (prevProps.infrastructureVMLayout !== this.props.infrastructureVMLayout
+            || prevProps.infrastructureNodeView !== this.props.infrastructureNodeView
             || (this.props.infrastructureVMLayout === 'compact' && prevProps.vmNetworkMap !== this.props.vmNetworkMap)) {
+            if (prevProps.infrastructureNodeView !== this.props.infrastructureNodeView) this.hoverPreview?.hide()
             this.relayoutInfrastructureVMs()
         }
         if (prevProps.moldNetworkFocusID !== this.props.moldNetworkFocusID || prevProps.vmNetworkMap !== this.props.vmNetworkMap
@@ -2579,7 +2583,13 @@ export class Topology extends React.Component<Props, {}> {
         return vmNameMap[attrsName] || attrsName
     }
 
+    private usesInfrastructureObjectNode(node: D3Node): boolean {
+        return this.nodeTagActive.toLowerCase() !== 'kubernetes'
+            && infrastructureObjectNodeEnabled(node.data.wrapped, node.data.type === WrapperType.Group, this.props.infrastructureNodeView)
+    }
+
     private topologyLayoutCardWidth(node: D3Node): number {
+        if (this.props?.infrastructureNodeView === 'objects-pilot' && this.usesInfrastructureObjectNode(node)) return INFRASTRUCTURE_OBJECT_SIZE.width
         const cached = this.cardWidthCache?.get(node)
         if (cached !== undefined) return cached
         const width = topologyCardDimensions(node.data.wrapped, node.data.type === WrapperType.Group).width
@@ -2588,6 +2598,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private topologyLayoutCardHeight(node: D3Node): number {
+        if (this.props?.infrastructureNodeView === 'objects-pilot' && this.usesInfrastructureObjectNode(node)) return INFRASTRUCTURE_OBJECT_SIZE.height
         const cached = this.cardHeightCache?.get(node)
         if (cached !== undefined) return cached
         const height = topologyCardDimensions(node.data.wrapped, node.data.type === WrapperType.Group,
@@ -6021,6 +6032,7 @@ export class Topology extends React.Component<Props, {}> {
     private renderNodes(root: any, contentOnly = false, metricsIndex?: ReturnType<typeof createTopologyResourceMetricsIndex>) {
         const self = this
         const nodeClass = (d: D3Node) => ['node', 'node-object-card',
+            this.usesInfrastructureObjectNode(d) ? 'node-infrastructure-object' : '',
             d.data.type === WrapperType.Group ? 'node-group-card' : '',
             d.data.type === WrapperType.Group && d.data.wrapped.state.expanded ? 'node-group-expanded' : '',
             d.data.type === WrapperType.Group && topologyGroupFullyExpanded(d.data.wrapped) ? 'node-group-fully-expanded' : '',
@@ -6097,13 +6109,17 @@ export class Topology extends React.Component<Props, {}> {
                     host: self.resourceData?.get(ref?.host), service: self.resourceData?.get(ref?.service), inventory: ['host', 'libvirt'].includes(String(resource.data?.Type).toLowerCase())
                         ? topologyInventoryData(resource, self.props.moldInventory, self.props.vmDetailMap) : undefined }
             })
-            const key = JSON.stringify([model, attrs.icon, attrs.iconClass, attrs.href])
-            const card = { id: d.data.id, model, icon: attrs.icon, iconClass: attrs.iconClass, href: attrs.href }
+            const compact = self.usesInfrastructureObjectNode(d)
+            const identity = { name: model.name, kind: model.kind, status: model.status }
+            const key = JSON.stringify([compact, compact ? identity : model, attrs.icon, attrs.iconClass, attrs.href])
+            const card = { id: d.data.id, model, icon: attrs.icon, iconClass: attrs.iconClass, href: attrs.href, compact }
             self.hoverPreviewCards?.set(d.data.id, card)
             if (this.parentElement) self.hoverPreview?.updateCard(card, this.parentElement)
             if (self.objectCardRenderKeys.get(this) === key) return
             self.objectCardRenderKeys.set(this, key)
-            self.reactRoots.render(<TopologyNodeCard model={model} icon={attrs.icon} iconClass={attrs.iconClass} href={attrs.href} />, this)
+            self.reactRoots.render(compact
+                ? <InfrastructureObjectNode model={identity} icon={attrs.icon} iconClass={attrs.iconClass} href={attrs.href} />
+                : <TopologyNodeCard model={model} icon={attrs.icon} iconClass={attrs.iconClass} href={attrs.href} />, this)
         })
         node.select('g.node-capture-status').each(function (d) {
             const capturing = attributes(d.data.wrapped).badges.some(badge => badge.className === 'node-badge-capture')
@@ -6884,7 +6900,9 @@ export class Topology extends React.Component<Props, {}> {
         root.each((node: D3Node) => {
             if (node.data.type === WrapperType.Hidden || node.data.wrapped === this.root) return
             const backplate = node.data.type === WrapperType.Group && !topologyGroupFullyExpanded(node.data.wrapped) ? topologyGroupStackOffset : 0
-            node.data.size[0] = Math.max(node.data.size[0], this.topologyLayoutCardWidth(node) + backplate + topologySiblingCardGap)
+            node.data.size[0] = this.props?.infrastructureNodeView === 'objects-pilot' && this.usesInfrastructureObjectNode(node)
+                ? this.topologyLayoutCardWidth(node) + topologySiblingCardGap
+                : Math.max(node.data.size[0], this.topologyLayoutCardWidth(node) + backplate + topologySiblingCardGap)
         })
         const layoutKey = this.infrastructureSceneLayoutKey(root)
         const retainedLayout = layoutKey && this.infrastructureSceneLayout?.key === layoutKey

@@ -8,7 +8,7 @@ import { TOPOLOGY_TOOLTIP_DISMISS_EVENT } from './TopologyTooltipAnchor'
 import './TopologyHoverPreview.css'
 
 export interface TopologyHoverPreviewCard {
-    id: string; model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string
+    id: string; model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string; compact?: boolean
 }
 interface Props { getZoom: () => number; onInspect: (id: string) => void }
 interface State { card?: TopologyHoverPreviewCard; anchor?: DOMRect; source?: DOMRect; tokens?: React.CSSProperties; viewport?: { width: number; height: number } }
@@ -66,7 +66,7 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
         }
     }
     show(card: TopologyHoverPreviewCard, anchor: Element) {
-        if (this.suspended || !topologyHoverPreviewEnabled(this.props.getZoom())) { this.hide(); return }
+        if (this.suspended || (!card.compact && !topologyHoverPreviewEnabled(this.props.getZoom()))) { this.hide(); return }
         if (this.pending?.id === card.id && this.opening !== undefined) return
         this.cancelTimers()
         if (this.visible && this.state.card?.id === card.id) {
@@ -82,7 +82,7 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
             this.opening = undefined
             const current = this.pending, target = this.anchorElement
             if (this.disposed || this.suspended || current?.id !== card.id || !target?.isConnected || !target.matches(':hover')
-                || !topologyHoverPreviewEnabled(this.props.getZoom())) return
+                || (!current?.compact && !topologyHoverPreviewEnabled(this.props.getZoom()))) return
             const rect = target.getBoundingClientRect()
             if (rect.width <= 0 || rect.height <= 0) return
             const computed = getComputedStyle(target), tokens = {} as React.CSSProperties

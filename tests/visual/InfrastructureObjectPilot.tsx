@@ -1,0 +1,191 @@
+/** Offline A/B benchmark of the production graph, renderer and geometry worker.
+ * Same bundle/data/viewport; no collector or backend relation changes. */
+import * as React from 'react'
+import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
+import { Button, ConfigProvider, Space, Switch } from 'antd'
+import { zoomIdentity } from 'd3-zoom'
+import { createMuiTheme } from '@material-ui/core/styles'
+import { Topology, LinkTagState, Node } from '../../src/Topology'
+import { InfrastructureNodeView } from '../../src/InfrastructureObjectNode'
+import { styles } from '../../src/AppStyles'
+import Config from '../../src/Config'
+import '@fortawesome/fontawesome-free/css/all.css'
+import '../../src/index.css'
+import '../../src/antd-netdive.css'
+
+const config = new Config(), noop = () => undefined
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const tokens = Object.entries(styles(createMuiTheme()).app).reduce((all, [key, value]) => key.startsWith('--') ? { ...all, [key]: value } : all, {})
+const hash = (value: any) => {
+    const text = JSON.stringify(value); let h = 2166136261
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+    return (h >>> 0).toString(16)
+}
+let active: any
+for (const name of ['renderTree', 'renderNodeContents']) {
+    const original = (Topology.prototype as any)[name]
+    ;(Topology.prototype as any)[name] = function (...args: any[]) {
+        const start = performance.now(), sample = active
+        try { return original.apply(this, args) } finally {
+            if (sample) { sample[name + 'Calls']++; sample[name + 'Ms'] += performance.now() - start }
+        }
+    }
+}
+
+function populate(graph: any, count: number) {
+    const add = (id: string, type: string, weight: number, parent?: Node) => {
+        const node = graph.addNode(id, ['infrastructure'], { Name: id, Type: type, State: 'UP', CPUPercent: 23, MemoryPercent: 46 }, weight)
+        graph.setParent(node, parent || graph.root)
+        if (parent) graph.recordConnectionRelation(`owner-${id}`, parent, node, { RelationType: 'ownership' })
+        return node as Node
+    }
+    for (let h = 0; h < 2; h++) {
+        const host = add(`host-${h}`, 'host', 5020)
+        const nic = add(`eth-${h}`, 'device', 5030, host)
+        const bridge = add(`br-${h}`, 'ovsbridge', 7040, host)
+        graph.addLink(`uplink-${h}`, nic, bridge, ['layer2'], { RelationType: 'layer2' })
+        for (let v = h; v < count; v += 2) {
+            const vm = add(`vm-${String(v).padStart(3, '0')}`, 'libvirt', 7080, host)
+            if (v % 15 === 0) vm.data.State = 'ERROR'
+            const tap = add(`tap-${v}`, 'tuntap', 7090, vm)
+            tap.data.LastUpdateMetric = { Start: 1000, Last: 2000, RxBytes: 1024 * (v + 1), TxBytes: 512 }
+            graph.addLink(`traffic-${v}`, bridge, tap, ['layer2'], { RelationType: 'layer2' })
+        }
+    }
+    graph.activeNodeTag('infrastructure'); graph.completeTopologySync(); graph.expandAllNodes()
+    graph.nodes.forEach((node: Node) => { if (node.data.Type === 'libvirt') node.state.expanded = true })
+    graph.invalidated = true; graph.renderTree()
+}
+
+function Preview() {
+    const ref = React.useRef<Topology>(null)
+    const [view, setView] = React.useState<InfrastructureNodeView>('cards'), [epoch, setEpoch] = React.useState(0)
+    const [status, setStatus] = React.useState('준비'), [busy, setBusy] = React.useState(false)
+    const [selected, setSelected] = React.useState(''), [results, setResults] = React.useState<any[]>([])
+    const settle = async () => {
+        const started = performance.now()
+        while (true) {
+            await pause(30)
+            const g = ref.current as any
+            if (!g.infrastructureGeometry?.waiting && !g.startup?.loading && !g.zoomFitPending && !g.infrastructureResizeTimer) {
+                await g.reactRoots.whenIdle(); await frame(); await frame()
+                if (!g.infrastructureGeometry?.waiting && !g.startup?.loading) break
+            }
+            if (performance.now() - started > 60000) throw new Error('Graph did not settle')
+        }
+    }
+    const dataHash = () => {
+        const g = ref.current as any
+        return hash({ nodes: Array.from(g.nodes.values()).map((n: any) => [n.id, n.parent?.id, n.data]),
+            links: Array.from(g.links.values()).map((l: any) => [l.id, l.source.id, l.target.id, l.data]) })
+    }
+    const audit = () => {
+        const g = ref.current as any
+        const elements = Array.from(document.querySelectorAll<SVGGElement>('.object-pilot-topology g.node:not(.topology-node-exiting)'))
+        const nodes = elements.map(el => (el as any).__data__)
+        let overlaps = 0, detached = 0, contentMismatch = 0
+        for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+            const a = g.topologyEdgeBounds(nodes[i]), b = g.topologyEdgeBounds(nodes[j])
+            if (Math.abs(a.x - b.x) < (a.width + b.width) / 2 - .1 && Math.abs(a.y - b.y) < (a.height + b.height) / 2 - .1) overlaps++
+        }
+        elements.forEach(el => {
+            const rect = el.querySelector('.node-card-bg')!, content = el.querySelector('foreignObject')!
+            if (['x', 'y', 'width', 'height'].some(a => rect.getAttribute(a) !== content?.getAttribute(a))) contentMismatch++
+        })
+        const onEdge = (id: string, point: DOMPoint) => {
+            const node = g.d3nodes.get(id); if (!node) return false
+            const b = g.topologyEdgeBounds(node), dx = Math.abs(point.x - b.x), dy = Math.abs(point.y - b.y)
+            return Math.abs(dx - b.width / 2) < 1 && dy <= b.height / 2 + 1 || Math.abs(dy - b.height / 2) < 1 && dx <= b.width / 2 + 1
+        }
+        document.querySelectorAll<SVGPathElement>('path.link').forEach(path => {
+            const link = (path as any).__data__
+            if (!path.getAttribute('d') || !onEdge(link.source.id, path.getPointAtLength(0))
+                || !onEdge(link.target.id, path.getPointAtLength(path.getTotalLength()))) detached++
+        })
+        return { rendered: nodes.length, compact: document.querySelectorAll('.infrastructure-object-node').length,
+            domElements: document.querySelectorAll('.object-pilot-topology *').length, overlaps, detached, contentMismatch,
+            dataHash: dataHash(), dimensions: hash(nodes.map(n => [n.data.id, g.topologyLayoutCardWidth(n), g.topologyLayoutCardHeight(n)]).sort()) }
+    }
+    const mount = async (mode: InfrastructureNodeView, count: number) => {
+        flushSync(() => { setView(mode); setEpoch(old => old + 1); setSelected('') })
+        populate(ref.current, count); await settle()
+    }
+    const measure = async (mode: InfrastructureNodeView, count: number, round: number, operation: string, action: () => Promise<void>) => {
+        setStatus(`${count} VM · ${mode} · ${round} · ${operation}`); await frame()
+        const sample: any = { mode, count, round, operation, frames: [], renderTreeCalls: 0, renderTreeMs: 0, renderNodeContentsCalls: 0, renderNodeContentsMs: 0 }
+        let running = true, previous = performance.now()
+        const tick = (now: number) => { if (!running) return; sample.frames.push(now - previous); previous = now; requestAnimationFrame(tick) }
+        const tasks: number[] = []
+        const observer = new PerformanceObserver(list => list.getEntries().forEach(e => tasks.push(e.duration)))
+        observer.observe({ entryTypes: ['longtask'] }); requestAnimationFrame(tick)
+        const start = performance.now(); active = sample
+        await action(); await frame(); await frame()
+        sample.elapsedMs = performance.now() - start
+        active = undefined; running = false; observer.disconnect()
+        const frames = sample.frames.slice().sort((a: number, b: number) => a - b)
+        delete sample.frames
+        Object.assign(sample, { frameP95Ms: frames[Math.floor(frames.length * .95)] || 0, maxFrameMs: Math.max(0, ...frames),
+            longTasks: tasks.length, longTaskMs: tasks.reduce((a, b) => a + b, 0), audit: audit() })
+        setResults(old => [...old, sample]); return sample
+    }
+    const run = async (counts = [30, 60, 100], rounds = 3) => {
+        setBusy(true); setResults([])
+        try {
+            // Warm both renderers/workers and browser resource/font caches.
+            for (const mode of ['cards', 'objects-pilot'] as InfrastructureNodeView[]) await mount(mode, 8)
+            for (const count of counts) for (let round = 0; round < rounds; round++) {
+                const modes: InfrastructureNodeView[] = round % 2 ? ['objects-pilot', 'cards'] : ['cards', 'objects-pilot']
+                for (const mode of modes) {
+                    await measure(mode, count, round, 'load', () => mount(mode, count))
+                    const g = ref.current as any
+                    g.setZoomLevel(.55, false); await frame(); await frame()
+                    await measure(mode, count, round, 'zoom', async () => {
+                        for (const scale of [.45, .34, .25, .2, .15, .1, .2, .3, .55]) {
+                            g.setZoomLevel(scale, false); await frame(); await frame()
+                        }
+                    })
+                    await measure(mode, count, round, 'pan', async () => {
+                        const origin = g.svg.node().__zoom
+                        for (let step = 1; step <= 36; step++) {
+                            const x = Math.sin(step / 36 * Math.PI * 2) * 120
+                            g.svg.call(g.zoom.transform, zoomIdentity.translate(origin.x + x, origin.y + x / 2).scale(origin.k)); await frame()
+                        }
+                    })
+                    await measure(mode, count, round, 'render', async () => {
+                        for (let i = 0; i < 3; i++) {
+                            g.nodes.get('vm-000').data.CPUPercent = 24 + i
+                            g.refreshResourceCards(); await pause(40); await g.reactRoots.whenIdle(); await frame()
+                        }
+                    })
+                }
+            }
+            setStatus('완료')
+        } catch (error) { setStatus(String(error)); throw error } finally { setBusy(false) }
+    }
+    React.useEffect(() => {
+        populate(ref.current, 8)
+        ;(window as any).objectPilot = { run, mount, settle, audit, graph: () => ref.current,
+            switchView: async (mode: InfrastructureNodeView) => { flushSync(() => setView(mode)); await settle(); return audit() } }
+    }, [])
+    return <ConfigProvider><main className="netdive-ant-theme" style={tokens}>
+        <Space style={{ padding: 12 }}><strong>Infrastructure 객체 노드 · production A/B</strong>
+            <Button disabled={busy} onClick={() => run()}>성능 비교 실행</Button>
+            <Switch checked={view === 'objects-pilot'} disabled={busy} checkedChildren="객체형" unCheckedChildren="카드형"
+                onChange={checked => setView(checked ? 'objects-pilot' : 'cards')} />
+            <Button disabled={busy} onClick={() => ref.current?.zoomFit()}>화면 맞춤</Button>
+            <span role="status">{status}</span><span data-selection={selected}>선택: {selected || '없음'}</span></Space>
+        <Topology key={epoch} ref={ref} className="object-pilot-topology" resourceDataEnabled={false}
+            infrastructureVMLayout="compact" infrastructureNodeView={view} groupSize={6}
+            sortNodesFnc={(a, b) => a.id.localeCompare(b.id)} onClick={noop}
+            nodeAttrs={node => config.nodeAttrs(node)} linkAttrs={link => config.linkAttrs(link)}
+            defaultNodeTag={() => 'infrastructure'} defaultLinkTagMode={() => LinkTagState.Visible}
+            onNodeSelected={(node, active) => { if (active) setSelected(node.id) }}
+            onNodeClicked={node => ref.current?.selectNode(node.id)} onNodeDblClicked={node => ref.current?.expand(node)}
+            onLinkSelected={noop} onLinkTagChange={noop} />
+        <pre id="object-pilot-results">{JSON.stringify(results, null, 2)}</pre>
+        <style>{`.object-pilot-topology{width:100%;height:720px}`}</style>
+    </main></ConfigProvider>
+}
+createRoot(document.getElementById('root')!).render(<Preview />)
