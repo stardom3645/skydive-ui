@@ -81,6 +81,7 @@ import {
 import { TopologyRelationGraph, connectionEvidenceLabel, ConnectionScope, RelationEdge, RelationshipNeighborhood } from './TopologyRelationTraversal'
 import { relationshipRelation, RelationshipRelationType, relationshipLabels } from './TopologyRelations'
 import { kubernetesRelationNode, kubernetesObjectIdentity } from './KubernetesRelations'
+import { ExternalObjectSelector, resolveExternalObject } from './ExternalObjectNavigation'
 import { RelationshipExplorerControls, RelationshipExplorerInfo } from './RelationshipExplorerControls'
 import TopologyContextMenu, { TopologyContextMenuAction } from './TopologyContextMenu'
 import { currentProblems, ProblemStatus, problemStatusLabels } from './CurrentProblems'
@@ -919,6 +920,10 @@ export class Topology extends React.Component<Props, {}> {
     nodeResourceSnapshot(node: Node): TopologyResourceSnapshot {
         const ref = this.resourceRefs.get(node.id)
         return { detail: this.resourceData?.get(ref?.detail), wall: this.resourceData?.get(ref?.wall), nodeVM: ref?.nodeVM }
+    }
+
+    resolveExternalObject(selector: ExternalObjectSelector) {
+        return resolveExternalObject(selector, this.nodes, this.collectedRelations.values())
     }
 
     subscribeNodeResources(listener: () => void): () => void {
@@ -3446,7 +3451,15 @@ export class Topology extends React.Component<Props, {}> {
             if (controls) left = Math.max(left, controls.right - svg.left + 16)
             document.querySelectorAll('[data-netdive-object-panel="true"]').forEach(panel => {
                 const rect = panel.getBoundingClientRect()
-                if (rect.width > 0 && rect.left > svg.left) right = Math.min(right, rect.left - svg.left - 16)
+                const paper = panel.firstElementChild as HTMLElement | null
+                const style = paper && getComputedStyle(paper)
+                // The detail panel animates width from zero on URL entry. Fit
+                // must reserve its token width, not an intermediate frame.
+                if (style?.visibility === 'hidden' || style?.display === 'none') return
+                const token = getComputedStyle(panel).getPropertyValue('--netdive-selection-panel-width').trim()
+                const targetWidth = /^\d+(?:\.\d+)?px$/.test(token) ? parseFloat(token) + (parseFloat(style?.marginRight || '') || 0) : 0
+                const leftEdge = rect.right - Math.max(rect.width, targetWidth)
+                if (Math.max(rect.width, targetWidth) > 0 && leftEdge > svg.left) right = Math.min(right, leftEdge - svg.left - 16)
             })
         }
         const usableWidth = Math.max(this.relationshipExplorer ? 240 : 320, right - left)

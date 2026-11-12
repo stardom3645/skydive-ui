@@ -9,7 +9,7 @@ function layerProbe(saved = new Map<string, string>()) {
     const source = fs.readFileSync(path.resolve(__dirname, '../src/App.tsx'), 'utf8')
     const ast = ts.createSourceFile('App.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
     const app = ast.statements.filter(ts.isClassDeclaration).find(node => node.name?.text === 'App')!
-    const names = ['parseTopology', 'onWebSocketMessage', 'activeNodeTagName', 'onInitialTopologyLayerChange']
+    const names = ['parseTopology', 'onWebSocketMessage', 'activeNodeTagName', 'onInitialTopologyLayerChange', 'applyExternalObjectNavigation']
     const methods = app.members.filter(member => member.name && names.includes(member.name.getText(ast)))
         .map(member => member.getText(ast)).join('\n')
     const settings = ast.statements.filter(ts.isVariableStatement).filter(statement =>
@@ -37,7 +37,7 @@ function layerProbe(saved = new Map<string, string>()) {
         state: { initialTopologyLayer: context.loadLayer(), nodeTagStates: graph.nodeTagStates },
         initialTopologyLayerPending: true, tc: graph,
         config: { defaultNodeTag: () => 'infrastructure' },
-        setState: (update: any) => Object.assign(panel.state, update),
+        setState: (update: any, complete?: () => void) => { Object.assign(panel.state, update); complete?.() },
         addNode: (node: any) => {
             if (!graph.nodeTagStates.has(node.tag)) graph.nodeTagStates.set(node.tag, false)
         },
@@ -50,6 +50,31 @@ function layerProbe(saved = new Map<string, string>()) {
 }
 
 describe('Initial topology layer preference', () => {
+    it('opens a URL object after access verification, once per authoritative graph', () => {
+        const { panel, graph } = layerProbe()
+        panel.externalObjectRequest = { request: { selector: { kind: 'vm', id: 'uuid' }, context: {} } }
+        let opens = 0, fits = 0
+        graph.zoomFitAfterRender = () => { fits++ }
+        graph.resolveExternalObject = () => ({ state: 'ready', nodeID: 'collected-vm' })
+        graph.openRelationshipExplorer = (id: string) => { assert.equal(id, 'collected-vm'); opens++; return true }
+        panel.syncTopologyNodeTagForNodes = (ids: string[]) => assert.deepEqual(ids, ['collected-vm'])
+        panel.applyExternalObjectNavigation(); assert.equal(opens, 0)
+        panel.onWebSocketMessage(JSON.stringify({ Type: 'SyncReply', Obj: { Nodes: [] } })); assert.equal(opens, 0)
+        const fullViewFits = fits
+        panel.externalObjectAccess = true; panel.applyExternalObjectNavigation(); panel.applyExternalObjectNavigation()
+        assert.equal(opens, 1); assert.equal(panel.state.externalObjectNavigation.state, 'ready')
+        assert.equal(fits, fullViewFits + 1, 'fit the scoped scene after the detail panel commit')
+        panel.onWebSocketMessage(JSON.stringify({ Type: 'SyncReply', Obj: { Nodes: [] } }))
+        assert.equal(opens, 2, 'refresh revalidates the identity against the replacement graph')
+    })
+    it('keeps unresolved URL objects out of the explorer instead of choosing a fallback', () => {
+        const { panel, graph } = layerProbe()
+        panel.externalObjectRequest = { request: { selector: { kind: 'vm', id: 'uuid' }, context: {} } }
+        panel.externalObjectAccess = true; panel.externalObjectGraphReady = true
+        graph.resolveExternalObject = () => ({ state: 'ambiguous', message: 'duplicate' })
+        graph.openRelationshipExplorer = () => { throw new Error('must not open ambiguous object') }
+        panel.applyExternalObjectNavigation(); assert.equal(panel.state.externalObjectNavigation.state, 'ambiguous')
+    })
     it('persists the selection and restores it on the next application instance', () => {
         const { panel, graph, saved } = layerProbe()
         panel.onInitialTopologyLayerChange('kubernetes')

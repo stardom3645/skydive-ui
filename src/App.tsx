@@ -6,6 +6,9 @@ import { TopologyToolbarButton } from './TopologyToolbarButton'
 import { InfrastructureVMLayoutMode } from './InfrastructureCompactLayout'
 import { getMoldNetworkIndex, moldVMNetworks, matchMoldNIC, MoldNICNetwork } from './MoldTopologyNetworks'
 import { getMoldNetworks } from './RelatedServicesAPI'
+import { canonicalVMUUID, parseExternalObjectRequest, safeLocalReturn, sameAnalyzerOrigin } from './ExternalObjectNavigation'
+import WallObjectNavigation from './WallObjectNavigation'
+import './ExternalObjectNavigation.css'
 /*
  * Copyright (C) 2019 Sylvain Afchain
  *
@@ -335,6 +338,7 @@ const saveTopologyDisplayOptions = (options: TopologyDisplayOptions) => {
 }
 
 interface State {
+  externalObjectNavigation?: { state: string; message: string }
   kubernetesObjectNodes: boolean
   infrastructureObjectNodes: boolean
   infrastructureVMLayout: InfrastructureVMLayoutMode
@@ -573,6 +577,77 @@ const KubernetesCollectionCellText = ({ value, displayValue = value, className }
 }
 
 class App extends React.Component<Props, State> {
+  private externalObjectRequest?: ReturnType<typeof parseExternalObjectRequest>
+  private externalObjectApplied = false
+  private externalObjectAccess = false
+  private externalObjectGraphReady = false
+  private externalObjectAuth?: AbortController
+  private stopExternalObjectHistory?: () => void
+
+  private beginExternalObjectNavigation = (search: string) => {
+    const parsed = parseExternalObjectRequest(search)
+    if (JSON.stringify(parsed) === JSON.stringify(this.externalObjectRequest)) return
+    const previous = this.externalObjectRequest
+    this.externalObjectRequest = parsed; this.externalObjectApplied = false; this.externalObjectAccess = false
+    this.externalObjectAuth?.abort()
+    this.externalObjectAuth = undefined
+    if (!parsed.request && !parsed.error) {
+      if (previous?.request) this.tc?.closeRelationshipExplorer()
+      if (previous) this.setState({ externalObjectNavigation: undefined })
+      return
+    }
+    if (parsed.error || this.props.dataURL) {
+      this.setState({ externalObjectNavigation: { state: 'invalid', message: parsed.error || '현재 Netdive 서버의 실시간 수집 그래프에서만 객체 링크를 열 수 있습니다.' } }); return
+    }
+    this.checkExternalObjectAccess()
+  }
+
+  private checkExternalObjectAccess = () => {
+    if (!this.externalObjectRequest?.request) return
+    this.externalObjectAuth?.abort()
+    this.externalObjectAuth = undefined
+    if (!sameAnalyzerOrigin(this.props.session.endpoint, window.location.href)) {
+      this.externalObjectAccess = false
+      this.setState({ externalObjectNavigation: { state: 'invalid', message: '이 객체 링크와 현재 로그인한 Netdive 서버가 다릅니다.' } }); return
+    }
+    const controller = new AbortController(); this.externalObjectAuth = controller
+    this.externalObjectApplied = false; this.externalObjectAccess = false
+    this.setState({ externalObjectNavigation: { state: 'resolving', message: '객체 접근 권한과 수집 식별자를 확인하고 있습니다.' } })
+    const timer = window.setTimeout(() => controller.abort(), 15000)
+    fetch(`${this.props.session.endpoint.replace(/\/$/, '')}/api/status`, authenticatedRequestOptions(this.props.session.token,
+      { signal: controller.signal, credentials: 'same-origin', cache: 'no-store' })).then(response => {
+      if (!response.ok) throw Object.assign(new Error('access'), { status: response.status })
+      if (controller.signal.aborted || this.disposed) return
+      this.externalObjectAccess = true; this.applyExternalObjectNavigation()
+    }).catch(error => {
+      if (this.externalObjectAuth !== controller || this.disposed) return
+      if (error.status === 401) {
+        this.props.history.push('/login', { from: safeLocalReturn(this.props.history.location.pathname + this.props.history.location.search) }); return
+      }
+      this.setState({ externalObjectNavigation: { state: error.status === 403 ? 'forbidden' : 'unavailable',
+        message: error.status === 403 ? '객체를 조회할 권한이 없습니다.' : 'Netdive 연결 또는 접근 권한을 확인할 수 없습니다. 다시 확인하세요.' } })
+    }).finally(() => window.clearTimeout(timer))
+  }
+
+  private applyExternalObjectNavigation = () => {
+    const request = this.externalObjectRequest?.request
+    if (!request || !this.externalObjectAccess || !this.externalObjectGraphReady || this.externalObjectApplied || !this.tc) return
+    this.externalObjectApplied = true
+    const result = this.tc.resolveExternalObject(request.selector)
+    if (result.state !== 'ready') { this.setState({ externalObjectNavigation: result }); return }
+    this.syncTopologyNodeTagForNodes([result.nodeID])
+    if (!this.tc.openRelationshipExplorer(result.nodeID)) {
+      this.setState({ externalObjectNavigation: { state: 'unsupported', message: '이 객체는 주변 관계 탐색에 진입할 수 없습니다.' } }); return
+    }
+    this.setState({ externalObjectNavigation: { state: 'ready', message: '외부 객체 링크로 진입했습니다. 관계는 현재 수집 기준입니다.' } },
+      () => this.tc?.zoomFitAfterRender(.28, .8))
+  }
+
+  private clearExternalObjectNavigation = () => {
+    const search = new URLSearchParams(this.props.history.location.search)
+    for (const key of ['ndv', 'ndKind', 'ndID', 'ndClusterUID', 'from', 'to', 'wallDashboard', 'wallPanel', 'wallOrg']) search.delete(key)
+    this.props.history.replace({ pathname: this.props.history.location.pathname, search: search.toString() ? '?' + search : '' })
+  }
 
   tc: Topology | null
   websocket: Websocket | null
@@ -775,6 +850,8 @@ class App extends React.Component<Props, State> {
   componentDidMount() {
     // make the application available globally
     window.App = this
+    this.beginExternalObjectNavigation(window.location.search)
+    this.stopExternalObjectHistory = this.props.history.listen(location => this.beginExternalObjectNavigation(location.search))
     this.unsubscribePodObservations = subscribeKubernetesPodObservations(() => {
       this.tc?.refreshKubernetesObservations()
       this.props.selection.forEach(item => this.bumpRevision(item.id))
@@ -831,6 +908,8 @@ class App extends React.Component<Props, State> {
 
   componentDidUpdate(prevProps: Props) {
     if (prevProps.session?.endpoint !== this.props.session?.endpoint || prevProps.session?.token !== this.props.session?.token) {
+      this.externalObjectGraphReady = false
+      this.checkExternalObjectAccess()
       this.moldHealthRequest?.abort()
       this.moldHealthRequest = undefined
       this.setState({ moldIntegrationHealth: undefined }, () => this.refreshMoldIntegrationHealth())
@@ -842,6 +921,8 @@ class App extends React.Component<Props, State> {
   }
 
   componentWillUnmount() {
+    this.externalObjectAuth?.abort()
+    this.stopExternalObjectHistory?.()
     this.topologyMessages?.dispose()
     this.unsubscribePodObservations?.()
     if (this.problemNavigationTimer !== undefined) window.clearTimeout(this.problemNavigationTimer)
@@ -2458,6 +2539,11 @@ class App extends React.Component<Props, State> {
           }
         }
         this.synced = true
+        this.externalObjectGraphReady = true
+        // An authoritative refresh replaces the graph and its explorer state.
+        // Re-resolve the URL against that snapshot instead of reusing old IDs.
+        this.externalObjectApplied = false
+        this.applyExternalObjectNavigation()
         this.refreshManualPortMappingLinks()
         if (this.state.isEventHistoryOpen || this.state.isProblemsOpen) this.forceUpdate()
         break
@@ -3045,7 +3131,7 @@ class App extends React.Component<Props, State> {
 
   logout() {
     this.props.closeSession()
-    this.props.history.push("/login")
+    this.props.history.push('/login', { from: safeLocalReturn(this.props.history.location.pathname + this.props.history.location.search) })
   }
 
   activeNodeTag(tag: string) {
@@ -3691,9 +3777,18 @@ class App extends React.Component<Props, State> {
     const vmID = vmNode ? this.getMoldVMID(vmNode) : undefined
     const instanceName = vmNode ? this.getMoldInstanceName(vmNode) : undefined
     const showCaptureButton = this.isPacketCaptureAvailable(el)
+    const kubeVM = el.type === 'node' ? this.tc?.nodeResourceSnapshot(el as Node).nodeVM : undefined
+    const wallUUID = el.type === 'node' && String(el.data?.Type).toLowerCase() === 'libvirt' ? canonicalVMUUID(el.data?.UUID) : kubeVM?.uuid
+    const wallDomain = kubeVM?.domain || String(el.data?.Name || '')
+    const wallIdentity = wallUUID && String(el.data?.Type).toLowerCase() === 'libvirt'
+      ? this.tc?.resolveExternalObject({ kind: 'vm', id: wallUUID }) : undefined
+    const wallIdentityReason = wallIdentity && (wallIdentity.state !== 'ready' || wallIdentity.nodeID !== el.id)
+      ? '현재 수집 그래프의 VM UUID가 중복되었거나 일치하지 않아 Wall 연결을 제공하지 않습니다.' : undefined
 
     return (
       <React.Fragment>
+        {wallUUID && <WallObjectNavigation userSession={this.props.session} uuid={wallUUID} domain={wallDomain}
+          context={this.externalObjectRequest?.request?.context} identityReason={wallIdentityReason} />}
         {showCaptureButton &&
           <CaptureButton el={el} onClick={() => {
             this.setState({ isCapturePanelOpen: true })
@@ -6243,6 +6338,12 @@ class App extends React.Component<Props, State> {
         {this.renderAboutPanel(classes)}
         {this.renderKubernetesDialogs(classes)}
         <main className={classes.content}>
+          {this.state.externalObjectNavigation && <div className="netdive-external-object-navigation" data-netdive-external-navigation="true">
+            <AntAlert type={this.state.externalObjectNavigation.state === 'ready' || this.state.externalObjectNavigation.state === 'resolving' ? 'info' : 'warning'} showIcon
+              title={this.state.externalObjectNavigation.message}
+              action={<React.Fragment>{!['ready', 'resolving', 'invalid'].includes(this.state.externalObjectNavigation.state) && <AntButton size="small" onClick={this.checkExternalObjectAccess}>다시 확인</AntButton>}
+                <AntButton size="small" onClick={this.clearExternalObjectNavigation}>전체 토폴로지</AntButton></React.Fragment>} />
+          </div>}
           {this.renderTopologyFloatingPanel(classes)}
           <Container maxWidth="xl" className={classes.container}>
             <Topology className={classes.topology} ref={node => {

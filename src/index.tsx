@@ -30,6 +30,7 @@ import { AppState, store } from './Store'
 import Login from './Login'
 import App from './App'
 import NetdiveAntdProvider from './NetdiveAntdProvider'
+import { safeLocalReturn, parseExternalObjectRequest } from './ExternalObjectNavigation'
 import Logo from '../assets/logo-ablestack.png'
 
 const queryString = require('query-string')
@@ -50,7 +51,7 @@ const PrivateRoute = connect(mapStateToProps, mapDispatchToProps)(({ component, 
   const routeComponent = (props: any) => (
     session.endpoint
       ? React.createElement(component, props)
-      : <Redirect to={{ pathname: '/login' }} />
+      : <Redirect to={{ pathname: '/login', state: { from: safeLocalReturn(props.location.pathname + props.location.search) } }} />
   )
   return <Route {...props} render={routeComponent} />
 })
@@ -67,7 +68,9 @@ class SkydiveApp extends React.Component<Props> {
 
   render() {
     const parsed = queryString.parse(this.props.location.search)
-    return <App configURL={parsed.config} dataURL={parsed.data} logo={<span className="brandLogo"><img src={Logo} alt="ABLESTACK" /></span>} />
+    const navigation = parseExternalObjectRequest(this.props.location.search)
+    const external = !!(navigation.request || navigation.error)
+    return <App configURL={external ? undefined : parsed.config} dataURL={external ? undefined : parsed.data} logo={<span className="brandLogo"><img src={Logo} alt="ABLESTACK" /></span>} />
   }
 }
 

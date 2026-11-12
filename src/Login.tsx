@@ -16,6 +16,7 @@
  */
 
 import * as React from "react"
+import { safeLocalReturn } from './ExternalObjectNavigation'
 import { connect } from 'react-redux'
 import Container from '@material-ui/core/Container'
 import Typography from '@material-ui/core/Typography'
@@ -114,7 +115,7 @@ class Login extends React.Component<Props, State> {
 
                     var from = "/"
                     if (this.props.location.state && this.props.location.state.from !== "/login") {
-                        from = this.props.location.state.from
+                        from = safeLocalReturn(this.props.location.state.from)
                     }
                     this.props.history.push(from)
                 }

@@ -1,0 +1,3 @@
+.netdive-external-object-navigation { position: fixed; z-index: 12; bottom: 76px; left: 100px; max-width: min(600px, calc(100vw - 124px)); }
+.netdive-external-object-navigation .ant-alert { box-shadow: var(--netdive-ant-shadow, 0 4px 16px rgba(0,0,0,.08)); }
+.netdive-external-object-navigation .ant-alert-actions { display: flex; gap: 6px; flex-wrap: wrap; }

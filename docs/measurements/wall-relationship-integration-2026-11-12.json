@@ -1,0 +1,634 @@
+{
+  "date": "2026-11-12",
+  "baselineCommit": "3fde1a6",
+  "backendBaseline": "1e32ebfb",
+  "branches": {
+    "UI": "codex/wall-relationship-integration",
+    "backend": "codex/wall-navigation-api"
+  },
+  "productionDeployed": false,
+  "WallSourceChanged": false,
+  "collectorOrRelationDataChanged": false,
+  "environment": {
+    "CPU": "Apple M4",
+    "OS": "macOS 26.5.2 arm64",
+    "node": "25.9.0",
+    "browser": "Ego Lite / Chromium 156",
+    "viewport": [
+      1600,
+      900
+    ],
+    "fixtureHeight": 720,
+    "conditions": "Production object fixture, same synthetic data, warm-up, two interleaved/reverse-order mounts per version and domain, API excluded. Own live pages emptied and dev compilers stopped. Existing user services preserved. Transform numbers are synchronous wall time, not OS CPU or paint/FPS. Small samples do not establish statistical equivalence."
+  },
+  "identitySnapshot": {
+    "rawNodes": 1247,
+    "rawEdges": 2864,
+    "wallVMSeries": 123,
+    "vmResolution": {
+      "ready": 122,
+      "ambiguous": 1
+    },
+    "clusterIncarnations": 8,
+    "kubeObjectMatchCounts": {
+      "1": 504
+    },
+    "kubernetesNodes": 23,
+    "kubernetesNodeVMMatches": 23,
+    "observedAt": "2026-11-12T09:24:36.310107+09:00",
+    "MoldClusterIDs": 8,
+    "verifiedClusterIncarnationUIDs": 8,
+    "clusterUIDGraphMatches": 8,
+    "hostAutomaticMapping": false,
+    "alertsExamined": 58,
+    "alertsWithUUID": 0,
+    "ruleListUI": "Unauthorized for the current Wall viewer",
+    "investigationTransport": "Read-only Wall browser/curl metadata with an existing certificate exception is not verified TLS integration."
+  },
+  "browser": {
+    "nativeWallRoundtrip": true,
+    "timePreserved": true,
+    "organizationPreserved": true,
+    "wrongOrganizationBlocked": true,
+    "duplicateOutboundDisabled": true,
+    "podYAML": true,
+    "nativeZoom": true,
+    "nativeDrag": true,
+    "hoverPreview": true,
+    "toolbarRefreshOneHop": true,
+    "invalidLinkKeepsFullView": {
+      "state": "invalid",
+      "rendered": 4,
+      "explorer": false
+    },
+    "cases": {
+      "invalid": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 0,
+        "compact": 0,
+        "groups": 0,
+        "types": {},
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "state": "invalid"
+      },
+      "missing": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 4,
+        "compact": 0,
+        "groups": 0,
+        "types": {
+          "switch": 1,
+          "host": 3
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "state": "not-found"
+      },
+      "duplicate": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 4,
+        "compact": 0,
+        "groups": 0,
+        "types": {
+          "switch": 1,
+          "host": 3
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "state": "ambiguous"
+      },
+      "kube-pod": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 4,
+        "compact": 4,
+        "groups": 0,
+        "types": {
+          "namespace": 1,
+          "replicaset": 1,
+          "service": 1,
+          "pod": 1
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "state": "ready",
+        "hops": 1
+      },
+      "kubeTwo": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 25,
+        "compact": 25,
+        "groups": 0,
+        "types": {
+          "cluster": 1,
+          "namespace": 1,
+          "deployment": 3,
+          "statefulset": 1,
+          "replicaset": 5,
+          "pod": 9,
+          "service": 3,
+          "persistentvolumeclaim": 2
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0
+      },
+      "kube-node": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 4,
+        "compact": 4,
+        "groups": 0,
+        "types": {
+          "cluster": 1,
+          "pod": 2,
+          "node": 1
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "state": "ready",
+        "hops": 1
+      },
+      "kubeNodeWallButton": true,
+      "host": {
+        "hierarchyPaths": 0,
+        "hierarchyDetached": 0,
+        "rendered": 200,
+        "compact": 200,
+        "groups": 0,
+        "types": {
+          "device": 17,
+          "bridge": 26,
+          "vlan": 22,
+          "openvswitch": 1,
+          "ovsbridge": 1,
+          "internal": 1,
+          "libvirt": 47,
+          "tuntap": 84,
+          "host": 1
+        },
+        "overlaps": 0,
+        "detached": 0,
+        "contentMismatch": 0,
+        "state": "ready",
+        "hops": 1
+      },
+      "direct": {
+        "banner": false,
+        "explorer": false
+      }
+    },
+    "fullScenes": {
+      "before": {
+        "infrastructure": {
+          "hierarchyPaths": 872,
+          "hierarchyDetached": 0,
+          "rendered": 765,
+          "compact": 765,
+          "groups": 26,
+          "types": {
+            "switch": 1,
+            "switchport": 12,
+            "host": 3,
+            "device": 85,
+            "bridge": 100,
+            "vlan": 85,
+            "openvswitch": 1,
+            "ovsbridge": 1,
+            "internal": 1,
+            "libvirt": 189,
+            "tuntap": 275,
+            "ovsport": 10,
+            "dummy": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "trafficPaths": 822
+        },
+        "kubernetes": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 343,
+          "compact": 343,
+          "groups": 9,
+          "types": {
+            "cluster": 9,
+            "node": 23,
+            "namespace": 52,
+            "deployment": 62,
+            "daemonset": 16,
+            "statefulset": 6,
+            "pod": 139,
+            "persistentvolumeclaim": 12,
+            "persistentvolume": 24
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "trafficPaths": 151
+        }
+      },
+      "after": {
+        "infrastructure": {
+          "hierarchyPaths": 872,
+          "hierarchyDetached": 0,
+          "rendered": 765,
+          "compact": 765,
+          "groups": 26,
+          "types": {
+            "switch": 1,
+            "switchport": 12,
+            "host": 3,
+            "device": 85,
+            "bridge": 100,
+            "vlan": 85,
+            "openvswitch": 1,
+            "ovsbridge": 1,
+            "internal": 1,
+            "libvirt": 189,
+            "tuntap": 275,
+            "ovsport": 10,
+            "dummy": 2
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "trafficPaths": 822
+        },
+        "kubernetes": {
+          "hierarchyPaths": 0,
+          "hierarchyDetached": 0,
+          "rendered": 343,
+          "compact": 343,
+          "groups": 9,
+          "types": {
+            "cluster": 9,
+            "node": 23,
+            "namespace": 52,
+            "deployment": 62,
+            "daemonset": 16,
+            "statefulset": 6,
+            "pod": 139,
+            "persistentvolumeclaim": 12,
+            "persistentvolume": 24
+          },
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "trafficPaths": 151
+        }
+      },
+      "infrastructureEqual": {
+        "coords": true,
+        "paths": true
+      },
+      "kubernetesEqual": {
+        "coords": true,
+        "paths": true
+      }
+    },
+    "entryDetailPanelOcclusionAfterFix": false
+  },
+  "validation": {
+    "typeScript": "pass",
+    "productionBuild": "pass; two existing webpack size warnings",
+    "frontendBeforePassing": 1210,
+    "frontendAfterPassing": 1222,
+    "existingFailures": 14,
+    "newFailures": 0,
+    "newTestCases": 12,
+    "failureNamesUnchanged": true,
+    "existingFailureNames": [
+      [
+        "Infrastructure summary panel density",
+        "uses an infrastructure-only compact variant for the four KPI cards"
+      ],
+      [
+        "Infrastructure summary panel density",
+        "uses a three-column overview grid while preserving the per-host two-column grid"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps the cluster and node panels on canonical shared components"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps node information hierarchy and workload exploration compact"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "uses the shared operational hierarchy for cluster warning and error states"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "uses shared object status and canonical direct-child summaries on topology cards"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps stopped Mold clusters visible but suppresses their Kubernetes descendants"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps node accuracy rules on shared presentation contracts"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps the namespace panel on the cluster and node shared detail grammar"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps StatefulSet detail on shared long-value, resource and relationship grammar"
+      ],
+      [
+        "Kubernetes detail UI contract",
+        "keeps all shared Kubernetes detail typography on the 11px semantic floor"
+      ],
+      [
+        "Every Netdive verdict exposes its criteria",
+        "audits every production operational summary, including the independent Cluster implementation"
+      ],
+      [
+        "Operational panel shared visual contract",
+        "builds event history with the same shared panel grammar as Kubernetes collection"
+      ],
+      [
+        "Operational panel shared visual contract",
+        "keeps the event table within the viewport beside the labeled navigation rail"
+      ]
+    ],
+    "backendServerPackageTests": "pass including real HTTP authentication/RBAC route matrix",
+    "backendPackageBuild": "pass (go build ./api/server); complete Analyzer binary not built",
+    "WallUI": "Existing Wall 11.4.0-pre binary/assets reused; only native dashboard link config in an isolated SQLite copy"
+  },
+  "performance": {
+    "summary": [
+      {
+        "domain": "infrastructure",
+        "count": 100,
+        "samplesPerVersion": 2,
+        "before": {
+          "medianLoadMs": 3388.65,
+          "loadMs": [
+            3441.1,
+            3336.2
+          ],
+          "median100TransformsMs": {
+            "zoomMs": 247.65,
+            "panMs": 34.35
+          }
+        },
+        "after": {
+          "medianLoadMs": 3610.1,
+          "loadMs": [
+            3302.6,
+            3917.6
+          ],
+          "median100TransformsMs": {
+            "zoomMs": 229.6,
+            "panMs": 34.25
+          }
+        },
+        "loadChangePercent": 6.54
+      },
+      {
+        "domain": "kubernetes",
+        "count": 100,
+        "samplesPerVersion": 2,
+        "before": {
+          "medianLoadMs": 612.9,
+          "loadMs": [
+            592.8,
+            633
+          ],
+          "median100TransformsMs": {
+            "zoomMs": 118.75,
+            "panMs": 18.25
+          }
+        },
+        "after": {
+          "medianLoadMs": 621.55,
+          "loadMs": [
+            631.4,
+            611.7
+          ],
+          "median100TransformsMs": {
+            "zoomMs": 134.95,
+            "panMs": 31.4
+          }
+        },
+        "loadChangePercent": 1.41
+      }
+    ],
+    "raw": [
+      {
+        "round": 0,
+        "version": "before",
+        "domain": "infrastructure",
+        "count": 100,
+        "loadMs": 3441.0999999046326,
+        "audit": {
+          "rendered": 244,
+          "compact": 244,
+          "domElements": 6245,
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "dataHash": "53cd7129",
+          "dimensions": "81979bcd"
+        },
+        "transforms": {
+          "zoomMs": 247.29999995231628,
+          "panMs": 33.5
+        }
+      },
+      {
+        "round": 0,
+        "version": "after",
+        "domain": "infrastructure",
+        "count": 100,
+        "loadMs": 3302.5999999046326,
+        "audit": {
+          "rendered": 244,
+          "compact": 244,
+          "domElements": 6245,
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "dataHash": "53cd7129",
+          "dimensions": "81979bcd"
+        },
+        "transforms": {
+          "zoomMs": 243.40000009536743,
+          "panMs": 32.19999980926514
+        }
+      },
+      {
+        "round": 0,
+        "version": "before",
+        "domain": "kubernetes",
+        "count": 100,
+        "loadMs": 592.7999999523163,
+        "audit": {
+          "rendered": 109,
+          "compact": 109,
+          "domElements": 2708,
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "dataHash": "cb5f544b",
+          "dimensions": "b1508fb0"
+        },
+        "transforms": {
+          "zoomMs": 78.5,
+          "panMs": 16.799999952316284
+        }
+      },
+      {
+        "round": 0,
+        "version": "after",
+        "domain": "kubernetes",
+        "count": 100,
+        "loadMs": 631.4000000953674,
+        "audit": {
+          "rendered": 109,
+          "compact": 109,
+          "domElements": 2708,
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "dataHash": "cb5f544b",
+          "dimensions": "b1508fb0"
+        },
+        "transforms": {
+          "zoomMs": 178.09999990463257,
+          "panMs": 42.5
+        }
+      },
+      {
+        "round": 1,
+        "version": "after",
+        "domain": "kubernetes",
+        "count": 100,
+        "loadMs": 611.7000000476837,
+        "audit": {
+          "rendered": 109,
+          "compact": 109,
+          "domElements": 2708,
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "dataHash": "cb5f544b",
+          "dimensions": "b1508fb0"
+        },
+        "transforms": {
+          "zoomMs": 91.80000019073486,
+          "panMs": 20.299999952316284
+        }
+      },
+      {
+        "round": 1,
+        "version": "before",
+        "domain": "kubernetes",
+        "count": 100,
+        "loadMs": 633,
+        "audit": {
+          "rendered": 109,
+          "compact": 109,
+          "domElements": 2708,
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "dataHash": "cb5f544b",
+          "dimensions": "b1508fb0"
+        },
+        "transforms": {
+          "zoomMs": 159,
+          "panMs": 19.700000047683716
+        }
+      },
+      {
+        "round": 1,
+        "version": "after",
+        "domain": "infrastructure",
+        "count": 100,
+        "loadMs": 3917.600000143051,
+        "audit": {
+          "rendered": 244,
+          "compact": 244,
+          "domElements": 6245,
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "dataHash": "53cd7129",
+          "dimensions": "81979bcd"
+        },
+        "transforms": {
+          "zoomMs": 215.80000019073486,
+          "panMs": 36.299999952316284
+        }
+      },
+      {
+        "round": 1,
+        "version": "before",
+        "domain": "infrastructure",
+        "count": 100,
+        "loadMs": 3336.2000000476837,
+        "audit": {
+          "rendered": 244,
+          "compact": 244,
+          "domElements": 6245,
+          "overlaps": 0,
+          "detached": 0,
+          "contentMismatch": 0,
+          "dataHash": "53cd7129",
+          "dimensions": "81979bcd"
+        },
+        "transforms": {
+          "zoomMs": 248,
+          "panMs": 35.19999980926514
+        }
+      }
+    ],
+    "interpretation": "Load ranges overlap. Infrastructure median +6.54%, Kubernetes +1.41%. Kubernetes transform timings have large variability; no stable FPS/CPU or zero-regression claim."
+  },
+  "deploymentBlockers": [
+    "Updated Netdive frontend and Analyzer API must be deployed together",
+    "Existing Wall HTTPS certificate fails default Go verification: x509 ccvm certificate is not standards compliant. No TLS bypass or protocol/port migration was applied",
+    "Production dashboard JSON link update is prepared, not saved to the production Wall DB",
+    "Current API catalog is limited to the verified anonymous-readable Wall organization. Protected Wall APIs fail closed; no delegated login or service account was implemented"
+  ],
+  "unsupportedOrUnverified": [
+    "Automatic Wall Host link (only name/IP/exporter instance available)",
+    "Actual Wall Kubernetes Pod/Namespace/cluster dashboards with UID labels; contracts and direct Kubernetes URLs were tested against collected data",
+    "Live alert→object entry: 58 actual alert instances lack VM UUID; rule list permission unavailable",
+    "Kubernetes cloned UID overwritten by the backend raw UID key before frontend validation",
+    "Actual container log stream and EndpointSlice collector (unchanged from phase 4-A)",
+    "Stable frame latency and OS CPU utilization",
+    "Production credential-based sign-in and deployment roundtrip",
+    "Per-Kubernetes-Node Wall popup/roundtrip (existing mapping and button visibility were checked)"
+  ],
+  "dependencies": {
+    "d3-flextree": "2.1.2",
+    "d3-color": "3.1.1",
+    "changed": false
+  },
+  "backendCommit": "1a20064f",
+  "coreRendererBodiesUnchanged": {
+    "renderTree": true,
+    "renderNodeContents": true,
+    "flushViewportPaint": true,
+    "scheduleViewportPaint": true,
+    "setZoomLevel": true
+  }
+}
