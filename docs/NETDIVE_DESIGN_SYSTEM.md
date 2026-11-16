@@ -118,3 +118,15 @@ Storybook이나 새로운 runtime dependency는 추가하지 않았다. 토큰 e
 다른 화면을 확장할 때는 먼저 semantic role을 정하고 기존 토큰/상태 컴포넌트를 재사용한다. 상세 패널에 토폴로지 canvas 좌표의 28px 글꼴을 그대로 적용하지 않는다. 새 색·그림자를 화면별로 추가하거나 이 작업에 HTTPS·운영 포트 변경을 포함하지 않는다. 배경·테마처럼 표면만 바뀌는 설정은 layout invalidation을 발생시키지 않아야 한다.
 
 4B는 별도 브랜치다. 이번 변경과 겹치는 App 파일에서도 외부 탐색/관계 해석 코드는 수정하지 않았다. 이 디자인 브랜치를 기준으로 별도 리뷰/병합하고 4B 변경을 자동으로 덮어쓰지 않는다.
+
+## master 통합 — 카드 A / Compact Hover Preview (2026-11-16)
+
+`ae6eeac`를 master에 fast-forward한 뒤 A안과 Hover Preview를 제품에 적용했다. 위 v1 수치는 Phase5A 기록이며 현재 값은 `TopologyTokens.ts`가 기준이다.
+
+- 카드: 360×112 유지. 여백16×10, 헤더26, 이름 간격5, 유형21/26, 이름28/30 두 줄, 상태22. 배지44×26/radius6. 기본 그림자는 투명, 그룹은 중립 회색 상단4px inset으로 구분한다.
+- Hover: 고정 화면 폭280px(좁은 화면에서는 가용 폭), 제목14/19·메트릭12/19. 일반/그룹 모두 같은 순백색 표면이다. 전체 이름을 제한 없이 줄바꿈하고, 중복 native 이름 title은 기본 노드에서 제거해 기존 Hover와 겹치지 않게 했다. aria-label은 전체 이름을 유지한다.
+- 일반 Preview는 기존 metrics와 network, 운영 상태, 서비스 VM agent/session/purpose를 보존한다. 메트릭은 중첩 박스와 막대 대신 간결한 수치 행이다.
+- 그룹은 직접 하위 수량을 한 번 표시하며 전체 수량이 다를 때만 별도 병기한다. 0건 이상 판정은 숨기고 비활성·LLDP 미수집 의미를 유지한다. Up/Down/미확인은 이상 판정과 별도 행이다.
+- Preview 높이는 DOM 실측과 ResizeObserver로 위치 계산에 반영한다. 기존 진입 조건·지연·Escape·클릭 상세·우측 패널 회피와 화면 경계 보정은 유지한다. SVG 비율로 높이를 추정하지 않는다.
+- A/B/C 및 Preview 비교 자료는 `docs/design/netdive-pure-white-2026-11-16/index.html`에 보관한다. B/C를 위한 제품 보기 모드는 추가하지 않았다. 이 시안의 실데이터 캡처는 과거 상태이며 최신 수집 현황과 구분한다.
+- 확인: 관련93개 테스트 통과. production 빌드 성공(기존 번들 크기 경고2건). 빌드는 `/tmp/netdive-master-pure-white-build`에 출력해 사용자의 기존 dist 변경을 보존했다. 8082 실제 UI에서 Kubernetes343개 compact 노드의360×112 표시를 확인했다. 확인 당시 백엔드는 Kubernetes512개 원시 노드만 제공해 Infrastructure 실시간 화면은 검증 대상이 없었다. Infrastructure는 기존 Phase5A 검증과 단위 테스트를 근거로 한다.

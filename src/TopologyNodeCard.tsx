@@ -60,7 +60,7 @@ export const TopologyTypeIcon = ({ icon, iconClass, href }: { icon: string; icon
         {href ? <img src={href} alt="" /> : <span className={`fa ${iconClass || ''}`}>{icon}</span>}
     </span>
 
-const TopologyVMIcons = ({ model, icon, iconClass, href }: { model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string }) => {
+export const TopologyVMIcons = ({ model, icon, iconClass, href }: { model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string }) => {
     const os = model.operatingSystem
     const vm = <TopologyTypeIcon icon={icon} iconClass={iconClass} href={href} />
     if (!os) return vm

@@ -1,4 +1,4 @@
-export const TOPOLOGY_HOVER_PREVIEW_WIDTH = 180
+export const TOPOLOGY_HOVER_PREVIEW_WIDTH = 280
 export const TOPOLOGY_HOVER_PREVIEW_DELAY = 300
 export const topologyHoverPreviewEnabled = (scale: number) => Number.isFinite(scale) && scale > 0 && scale <= .2
 

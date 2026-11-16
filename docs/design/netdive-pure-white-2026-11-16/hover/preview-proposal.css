@@ -1,0 +1,56 @@
+/* Review-only overlay styling. No selectors target the graph. */
+.hp-new {position:absolute;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;overscroll-behavior:contain;background:#fff;border:1px solid #D9D9D9;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);color:#262626;box-sizing:border-box;font-family:var(--netdive-font-family);z-index:10}
+.hp-new article {display:flex!important;flex-direction:column!important;width:100%!important;height:auto!important;min-height:0!important;padding:16px!important;gap:12px!important;background:#fff!important;cursor:pointer;user-select:none;--topology-card-title-size:18px;--topology-card-label-size:13px;--topology-card-value-size:13px}
+.hp-new article:before{content:attr(data-kind);display:block;font-size:12px;color:#6b6b6b;line-height:18px}
+.hp-new article * {font-size:13px!important;line-height:20px!important;min-height:0!important;max-height:none!important;box-sizing:border-box}
+.hp-new .topology-object-card__header {display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;gap:8px!important;height:auto!important;flex:none!important;align-items:center!important}
+.hp-new .topology-object-card__identity {display:flex!important;grid-column:1/-1!important;grid-row:2!important;gap:4px!important}
+.hp-new .topology-object-card__name {display:block!important;font-size:18px!important;line-height:24px!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;-webkit-line-clamp:unset!important;height:auto!important;max-height:none!important}
+.hp-new .topology-object-card__subtitle {display:block!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;height:auto!important;color:#6b6b6b}
+.hp-new .topology-object-icon {width:24px!important;height:24px!important;flex:0 0 24px!important;border:0!important;border-radius:0!important;background:none!important;font-size:20px!important;color:#6b6b6b}
+.hp-new .topology-object-icon img {width:24px!important;height:24px!important}
+.hp-new .topology-object-icon .fa {font-size:20px!important;line-height:24px!important}
+.hp-new svg {width:14px!important;height:14px!important;display:inline-block!important;vertical-align:middle}
+.hp-new .topology-object-card__vm-icons,.hp-new .topology-object-card__operation {display:flex!important;gap:8px!important}
+.hp-new .topology-object-status {font-size:12px!important;line-height:20px!important;border:0!important;background:none!important;padding:0!important;grid-column:2!important;grid-row:1!important;gap:5px!important}
+.hp-new .topology-object-status.is-normal {color:#616161!important}
+.hp-new .topology-object-status__dot{width:5px!important;height:5px!important;flex:0 0 5px!important}
+.hp-new .topology-object-card__group-state {background:white!important;color:#6b6b6b!important;padding:0!important}
+.hp-new .topology-object-card__metrics,.hp-new .topology-system-vm-information__states {display:flex!important;flex-direction:column!important;gap:0!important;flex:none!important;grid-template-rows:none!important;height:auto!important}
+.hp-new .topology-metric-chip {padding:9px 0!important;border:0!important;border-bottom:1px solid #F0F0F0!important;border-radius:0!important;background:none!important;display:block!important;flex:none!important;height:auto!important}
+.hp-new .topology-metric-chip__line {display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:space-between!important;gap:16px!important}
+.hp-new .topology-metric-chip__label{display:flex!important;align-items:center!important;gap:6px!important;color:#6b6b6b!important;flex-shrink:0}
+.hp-new .topology-metric-chip__line>strong,.hp-new .topology-service-information__value {display:block!important;font-size:13px!important;font-weight:600!important;text-align:right!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;-webkit-line-clamp:unset!important}
+.hp-new .ant-progress {display:block!important;width:100%!important;margin:5px 0 0!important;line-height:3px!important}
+.hp-new .ant-progress-inner,.hp-new .ant-progress-bg {height:3px!important}
+.hp-new .topology-metric-chip__source {display:block!important;font-size:11px!important;color:#757575!important}
+.hp-new .topology-object-card__network{display:flex!important;justify-content:space-between!important;gap:16px!important;height:auto!important;padding:8px 0!important;border:0!important;border-bottom:1px solid #f0f0f0!important;background:none!important;border-radius:0!important}
+.hp-new .topology-object-card__network-name{display:block!important;height:auto!important;overflow:visible!important;white-space:normal!important;overflow-wrap:anywhere!important;text-align:right!important;-webkit-line-clamp:unset!important}
+.hp-new .topology-resource-group-summary {display:flex!important;flex-direction:column!important;gap:12px!important;height:auto!important;flex:none!important}
+.hp-new .topology-resource-group-summary__counts {display:flex!important;flex-direction:column!important;gap:0!important}
+.hp-new .topology-resource-group-summary__counts > span {display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;padding:8px 0!important;background:none!important;border:0!important;border-radius:0!important;border-bottom:1px solid #f0f0f0!important}
+.hp-new .topology-resource-group-summary__counts strong {font-size:16px!important;font-weight:600!important}
+.hp-new .topology-resource-group-summary__distribution {padding:0!important;background:none!important;border:0!important;border-radius:0!important;display:block!important}
+.hp-new .topology-resource-group-summary__heading {margin-bottom:8px!important;color:#6b6b6b!important}
+.hp-new .topology-group-summary {display:flex!important;flex-direction:column!important;padding:0!important;background:none!important;border:0!important;gap:8px!important}
+.hp-new .topology-group-summary__states {display:flex!important;flex-direction:column!important;gap:7px!important}
+.hp-new .topology-group-summary__states > span {display:block!important;width:100%!important}
+.hp-new .topology-group-summary__state {display:flex!important;gap:6px!important;align-items:center!important}
+.hp-new .topology-group-summary__state-label {display:inline!important}
+.hp-new .topology-group-summary__state strong {margin-left:auto!important}
+.hp-new .topology-group-summary__state.is-zero {color:#777!important}
+.hp-new .topology-group-summary__state.is-normal {color:#616161!important}
+.hp-new .topology-link-state-summary {display:flex!important;flex-wrap:wrap!important;gap:10px!important;height:auto!important;padding:10px 0 0!important;border:0!important;border-top:1px solid #e8e8e8!important;border-radius:0!important;background:none!important;color:#616161!important}
+.hp-new .topology-link-state-summary>span:first-child {width:100%!important;color:#6b6b6b!important}
+.hp-new .topology-group-summary__inactive,.hp-new .topology-system-vm-information__footer {height:auto!important;padding:8px 0!important;border:0!important;background:white!important}
+.hp-new .topology-system-vm-information {gap:8px!important;flex:none!important}
+.hp-new .topology-system-vm-information__role-row {height:auto!important}
+.hp-new:focus-visible {outline:2px solid #1677ff;outline-offset:2px}
+.hp-new .topology-card-tooltip-anchor,.hp-new .topology-resource-group-summary>*,.hp-new .topology-resource-group-summary__distribution>* {background:transparent!important;box-shadow:none!important;border-radius:0!important}
+.hp-new .topology-resource-group-summary>.topology-card-tooltip-anchor {padding:0!important;border:0!important}
+.hp-new .ant-progress-rail,.hp-new .ant-progress-track {height:3px!important}
+/* Quiet normal utilization; reserve semantic accent for existing threshold tones. */
+.hp-new .topology-metric-chip .anticon {color:#777!important}
+.hp-new .ant-progress-track {background-color:#B7B7B7!important}
+.hp-new .topology-metric-chip.is-warning .ant-progress-track {background-color:#CB870F!important}
+.hp-new .topology-metric-chip.is-critical .ant-progress-track {background-color:#D65157!important}

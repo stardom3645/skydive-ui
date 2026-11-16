@@ -1,0 +1,26 @@
+[
+  {
+    "camera": "translate(10840.4625,22) scale(0.33)",
+    "hash": 970440306,
+    "nodes": 343,
+    "variant": "base"
+  },
+  {
+    "camera": "translate(10840.4625,22) scale(0.33)",
+    "hash": 970440306,
+    "nodes": 343,
+    "variant": "a"
+  },
+  {
+    "camera": "translate(10840.4625,22) scale(0.33)",
+    "hash": 970440306,
+    "nodes": 343,
+    "variant": "b"
+  },
+  {
+    "camera": "translate(10840.4625,22) scale(0.33)",
+    "hash": 970440306,
+    "nodes": 343,
+    "variant": "c"
+  }
+]

@@ -1,0 +1,72 @@
+{
+  "scope": "design proposal only; no product code or git branch changes",
+  "source": {
+    "component": "src/InfrastructureObjectNode.tsx",
+    "style": "src/InfrastructureObjectNode.css",
+    "outer": "src/Topology.css",
+    "tokens": "src/design-system/TopologyTokens.ts"
+  },
+  "shared": {
+    "width": 360,
+    "height": 112,
+    "background": "#FFFFFF",
+    "nameMaxLines": 2,
+    "normalStatusText": false,
+    "metrics": false,
+    "statusColors": "reuse Phase5A",
+    "fullName": "keep title and existing Hover Preview",
+    "layoutReservedGroupHeight": 144
+  },
+  "options": {
+    "A": {
+      "structure": "type/icon above full width name",
+      "padding": [
+        10,
+        16
+      ],
+      "header": 26,
+      "gap": 5,
+      "name": [
+        28,
+        30
+      ],
+      "type": 21,
+      "icon": 24,
+      "status": 22,
+      "count": [
+        44,
+        26
+      ],
+      "radius": 14,
+      "groupFrame": "4 canvas px neutral top inset",
+      "border": "1 screen px neutral",
+      "selected": "1.5 screen px blue",
+      "shadow": "none in topology"
+    },
+    "B": {
+      "structure": "34px icon in separate left rail; type above name",
+      "paddingLeft": 72,
+      "name": [
+        27,
+        30
+      ],
+      "groupFrame": "thicker neutral rail + border",
+      "radius": 10,
+      "selected": "blue rail + blue border",
+      "risk": "reduced name width"
+    },
+    "C": {
+      "structure": "name first; icon/type below",
+      "name": [
+        28,
+        30
+      ],
+      "nameBadgeReserve": 52,
+      "groupFrame": "5 canvas px neutral right inset",
+      "radius": 8,
+      "selected": "blue border + restrained ring",
+      "risk": "more frequent wrapping; type de-emphasized"
+    }
+  },
+  "implementation": "Keep D3 outer g/foreignObject box, handlers and model. Replace internal article/styles only after selection. No source changes this phase."
+}

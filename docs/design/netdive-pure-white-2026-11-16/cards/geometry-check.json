@@ -1,0 +1,30 @@
+[
+  {
+    "camera": "translate(568.25,-2428.2500000000005) scale(0.55)",
+    "edges": 1527,
+    "geometryHash": 2703910933,
+    "nodes": 539,
+    "variant": "base"
+  },
+  {
+    "camera": "translate(568.25,-2428.2500000000005) scale(0.55)",
+    "edges": 1527,
+    "geometryHash": 2703910933,
+    "nodes": 539,
+    "variant": "a"
+  },
+  {
+    "camera": "translate(568.25,-2428.2500000000005) scale(0.55)",
+    "edges": 1527,
+    "geometryHash": 2703910933,
+    "nodes": 539,
+    "variant": "b"
+  },
+  {
+    "camera": "translate(568.25,-2428.2500000000005) scale(0.55)",
+    "edges": 1527,
+    "geometryHash": 2703910933,
+    "nodes": 539,
+    "variant": "c"
+  }
+]

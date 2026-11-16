@@ -21,3 +21,49 @@
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary, #1677ff) 5%, transparent),
         0 0 4px color-mix(in srgb, var(--ant-color-primary, #1677ff) 8%, transparent);
 }
+
+/* Fixed screen typography, independent of the SVG camera scale. */
+.topology-hover-preview.netdive-ant-theme {
+    box-sizing: border-box; border: 1px solid var(--topology-object-border, #dedede);
+    border-radius: 10px; background: var(--topology-object-surface, #fff);
+    color: var(--topology-object-text, #262626); box-shadow: 0 3px 14px rgba(0,0,0,.047);
+}
+.topology-hover-content, .topology-hover-content * { box-sizing: border-box; }
+.topology-hover-content { width: 100%; padding: 13px 14px;
+    font: 12px/1.5 var(--netdive-font-family, sans-serif); color: var(--topology-object-text, #262626); }
+.topology-hover-content__header { display: flex; align-items: flex-start; gap: 9px; }
+.topology-hover-content .topology-object-icon { display: flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; flex: 0 0 20px; padding: 2px 0 0; font-size: 16px;
+    color: var(--topology-object-muted, #686868); background: none; border: 0; border-radius: 0; }
+.topology-hover-content .topology-object-icon img { width: 18px; height: 18px; object-fit: contain; filter: grayscale(1); }
+.topology-hover-content .topology-object-card__vm-icons { display: flex; flex: none; align-items: center; gap: 3px; }
+.topology-hover-content .topology-object-card__os-icon { width: 13px; height: 20px; flex-basis: 13px; font-size: 12px; }
+.topology-hover-content__identity { flex: 1; min-width: 0; }
+.topology-hover-content__identity > strong { display: block; font-size: 14px; font-weight: 600; line-height: 19px; overflow-wrap: anywhere; }
+.topology-hover-content__identity > span { display: block; margin-top: 2px; font-size: 11px; line-height: 17px;
+    color: var(--topology-object-muted, #777); overflow-wrap: anywhere; }
+.topology-hover-content__header > .topology-card-tooltip-anchor { flex: none; margin-top: 6px; }
+.topology-hover-content .topology-node-status { width: 10px; height: 10px; font-size: 10px; }
+.topology-hover-content__count { flex: none; border: 1px solid var(--topology-object-border, #dedede);
+    padding: 0 6px; line-height: 20px; border-radius: 5px; font-weight: 600; font-size: 12px;
+    background: var(--topology-object-chip, #f5f5f5); font-variant-numeric: tabular-nums; }
+.topology-hover-content__health { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 13px; }
+.topology-hover-content__health:empty { display: none; }
+.topology-hover-content__health > span { display: inline-flex; align-items: center; gap: 5px; color: var(--topology-object-muted, #727272); }
+.topology-hover-content__health strong { color: var(--topology-object-text); font-weight: 600; }
+.topology-hover-content__health i { width: 6px; height: 6px; border-radius: 50%; background: var(--topology-status-unknown, #858585); }
+.topology-hover-content__health .is-normal i { background: var(--topology-status-normal, #269b73); }
+.topology-hover-content__health .is-warning i { background: var(--topology-status-warning, #cb870f); }
+.topology-hover-content__health .is-critical i { background: var(--topology-status-critical, #d65157); }
+.topology-hover-content__operation { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px;
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--netdive-ant-divider, #eee); color: var(--topology-object-muted); }
+.topology-hover-content__operation strong { font-weight: 500; color: var(--topology-object-text); }
+.topology-hover-content__rows { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--netdive-ant-divider, #eee); }
+.topology-hover-content__row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-height: 25px; padding: 3px 0; line-height: 19px; }
+.topology-hover-content__row > span { color: var(--topology-object-muted, #777); flex: none; }
+.topology-hover-content__row > strong { text-align: right; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; font-variant-numeric: tabular-nums; }
+.topology-hover-content__context, .topology-hover-content__note { font-size: 11px; color: var(--topology-object-muted, #777); margin-top: 8px; overflow-wrap: anywhere; }
+.topology-hover-content__finding { margin-top: 9px; font-size: 12px; overflow-wrap: anywhere; color: var(--topology-object-muted); }
+.topology-hover-content__finding.is-warning { color: var(--topology-status-warning); }
+.topology-hover-content__finding.is-critical { color: var(--topology-status-critical); }
+.topology-hover-content__discovery { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 13px; color: var(--topology-object-muted); }

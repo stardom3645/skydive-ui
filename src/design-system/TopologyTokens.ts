@@ -9,18 +9,18 @@ export const topologyTokens = {
         selection: '#1677ff', region: '#d6d6d6', regionLabel: '#5c5c5c', layer: '#e8e8e8',
         dot: '#dedede', bundle: '#ededed', link: '#adadad', hierarchy: '#b7b7b7'
     },
-    node: { width: 360, height: 112, radius: 14, paddingX: 16, paddingY: 12,
-        headerHeight: 24, headerGap: 12, nameGap: 4, typeGap: 8, badgeSlot: 48,
-        icon: 24, status: 20, nameSize: 28, nameLine: 30, typeSize: 20, typeLine: 24 },
+    node: { width: 360, height: 112, radius: 14, paddingX: 16, paddingY: 10,
+        headerHeight: 26, headerGap: 12, nameGap: 5, typeGap: 8, badgeSlot: 48, groupAccent: 4,
+        icon: 24, status: 22, nameSize: 28, nameLine: 30, typeSize: 21, typeLine: 26 },
     typography: { regularWeight: 400, strongWeight: 600 },
-    count: { width: 44, height: 26, radius: 13, fontSize: 20 },
+    count: { width: 44, height: 26, radius: 6, fontSize: 21 },
     // Preserve the established group lane/packing envelope. Paint and edge clips
     // use node.height; the existing layout algorithm retains its original inputs.
     layout: { groupReservedHeight: 144 },
     canvas: { dotStep: 20, dotRadius: .65, regionStroke: .75, layerStroke: .65, bundleStroke: .5,
         labelSize: 12, labelLine: 20 },
     border: { normal: 1, selected: 1.5 },
-    shadow: { normal: '0 1px 2px rgba(0,0,0,.035)', hover: '0 2px 4px rgba(0,0,0,.05)' }
+    shadow: { normal: '0 0 0 rgba(0,0,0,0)', hover: '0 1px 2px rgba(0,0,0,.035)' }
 } as const
 
 const t = topologyTokens
@@ -55,6 +55,7 @@ export const topologyComponentVariables = {
     '--topology-node-padding-x': px(t.node.paddingX), '--topology-node-padding-y': px(t.node.paddingY),
     '--topology-node-header-height': px(t.node.headerHeight), '--topology-node-header-gap': px(t.node.headerGap),
     '--topology-node-name-gap': px(t.node.nameGap), '--topology-node-type-gap': px(t.node.typeGap),
+    '--topology-node-group-accent': px(t.node.groupAccent),
     '--topology-node-badge-slot': px(t.node.badgeSlot), '--topology-node-icon-size': px(t.node.icon),
     '--topology-node-status-size': px(t.node.status), '--topology-node-radius': px(t.node.radius),
     '--topology-node-name-size': px(t.node.nameSize), '--topology-node-name-line': px(t.node.nameLine),

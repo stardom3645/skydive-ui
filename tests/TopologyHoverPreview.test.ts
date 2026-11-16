@@ -13,7 +13,7 @@ function previewProbe() {
     let timerID = 0, scale = .2, connected = true, hovered = true, updates = 0
     const context: any = { React: { PureComponent: class { state: any; constructor(public props: any) {} setState(next: any) { updates++; this.state = { ...this.state, ...next } } }, createRef: () => ({ current: null }),
             Fragment: 'fragment', createElement: (type: any, props: any, ...children: any[]) => ({ type, props, children }) },
-        createPortal: (tree: any) => tree, Card: 'card', TopologyNodeCard: 'node-card', TOPOLOGY_HOVER_PREVIEW_WIDTH, topologyHoverPreviewPosition: position,
+        createPortal: (tree: any) => tree, TopologyHoverPreviewContent: 'preview-content', TOPOLOGY_HOVER_PREVIEW_WIDTH, topologyHoverPreviewPosition: position,
         topologyHoverPreviewEnabled: enabled, TOPOLOGY_HOVER_PREVIEW_DELAY, topologyHoverPreviewViewport, TOPOLOGY_TOOLTIP_DISMISS_EVENT: 'dismiss', Event: class { constructor(public type: string) {} },
         document: { querySelectorAll: () => [] },
         getComputedStyle: () => ({ length: 1, 0: '--topology-object-text', getPropertyValue: () => '#25334b' }),
@@ -39,6 +39,16 @@ function previewProbe() {
 }
 
 describe('Topology Hover Preview', () => {
+    it('positions using measured, wrapping screen content instead of legacy SVG aspect ratio', () => {
+        const p = previewProbe(); p.preview.show(p.card('long-name'), p.anchor); p.flush()
+        p.preview.element.current = { querySelector: () => ({ getBoundingClientRect: () => ({ height: 250 }) }) }
+        p.preview.measurePreview()
+        assert.equal(p.preview.state.previewHeight, 252)
+        const overlay = p.preview.render().children[1]
+        assert.equal(overlay.props.style.width, 280)
+        assert.equal(overlay.props.style.top, 152)
+        p.preview.hide(); assert.equal(p.preview.state.previewHeight, undefined)
+    })
     it('previews compact identities at every valid graph scale using the complete legacy model', () => {
         for (const scale of [.1, .55, 1, 2]) {
             const p = previewProbe(), card = { ...p.card('host'), compact: true }
@@ -49,7 +59,7 @@ describe('Topology Hover Preview', () => {
         }
     })
     it('uses the actual inclusive 20% boundary, independent of the rounded readout', () => {
-        assert.equal(TOPOLOGY_HOVER_PREVIEW_WIDTH, 180)
+        assert.equal(TOPOLOGY_HOVER_PREVIEW_WIDTH, 280)
         for (const scale of [.1, .19, .1999, .2]) assert.equal(enabled(scale), true)
         for (const scale of [.200001, .2049, .21, .55, 1, 0, -1, NaN, Infinity]) assert.equal(enabled(scale), false)
     })

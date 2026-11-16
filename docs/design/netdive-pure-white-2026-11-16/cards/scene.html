@@ -1,0 +1,10 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>실제 배치 · 객체 카드 비교</title><link rel="stylesheet" href="../baseline.css"><link rel="stylesheet" href="../inherited.css"><link rel="stylesheet" href="canvas-tokens.css"><link rel="stylesheet" href="card-options.css"><style>html,body{margin:0;padding:0;width:1329px;height:836px;overflow:hidden;background:#fff}#canvas>.netdive-topology-canvas{width:1329px!important;height:836px!important;position:relative!important;margin:0!important;overflow:hidden!important}.topology-startup{display:none!important}</style><body><div id="canvas"></div><script src="scenes-data.js"></script><script src="cards.js"></script><script>
+const q=new URLSearchParams(location.search),domain=q.get('domain')||'infra',v=q.get('option')||'base',z=Number(q.get('zoom')||55)/100,d=SCENES[domain];document.querySelector('#canvas').innerHTML=d.canvas;
+const nodes=[...document.querySelectorAll('.node-object-card')];const scene=document.querySelector('.topology-scene');
+// Only camera framing changes to include the dense area. All four comparisons share it.
+const targets=nodes.filter(n=>{const m=readModel(n);return !m.group&&(domain==='infra'?m.type==='사용자 가상머신':m.type==='파드')});const points=targets.map(n=>{const p=n.transform.baseVal.consolidate().matrix;return{x:p.e,y:p.f}});const ww=1329/z,hh=836/z;
+let best=points[0],score=-1;for(const p of points){const count=points.filter(o=>Math.abs(o.x-p.x)<ww*.44&&Math.abs(o.y-p.y)<hh*.42).length;if(count>score){score=count;best=p;}}
+const transform='translate('+(664.5-best.x*z)+','+(418-best.y*z)+') scale('+z+')';scene.setAttribute('transform',transform);
+if(v!=='base'){document.body.dataset.option=v;for(const n of nodes){const a=n.querySelector('.topology-object-node');a.outerHTML=cardBody(readModel(n),v);}}
+document.body.dataset.ready='true';document.body.dataset.nodeCount=nodes.length;document.body.dataset.camera=transform;
+</script></body></html>

@@ -47,8 +47,8 @@ function Preview() {
             <a href="topology.html?nodes=all&connections=event-based">Infrastructure fixture</a>
             <a href="topology.html?domain=kubernetes&nodes=all&connections=event-based">Kubernetes fixture</a>
         </Space>
-        <p>{scale === .33 ? '33%는 구조 탐색용입니다. 이름 9.24px / 유형 6.6px로 전체 이름 판독에는 확대·Hover Preview가 필요합니다.'
-            : '55%: 198 × 61.6px / 이름 15.4px / 유형 11px. 클릭하면 선택 상태를 확인할 수 있습니다.'}</p>
+        <p>{scale === .33 ? `33%는 구조 탐색용입니다. 이름 ${(topologyTokens.node.nameSize * scale).toFixed(2)}px / 유형 ${(topologyTokens.node.typeSize * scale).toFixed(2)}px로 전체 이름 판독에는 확대·Hover Preview가 필요합니다.`
+            : `55%: 198 × 61.6px / 이름 ${(topologyTokens.node.nameSize * scale).toFixed(1)}px / 유형 ${(topologyTokens.node.typeSize * scale).toFixed(1)}px. 클릭하면 선택 상태를 확인할 수 있습니다.`}</p>
         <section className="netdive-topology-canvas" data-canvas-pattern={pattern} data-topology-theme="light"
             style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(225px, 1fr))', gap: 28, padding: 24, border: '1px solid var(--topology-object-border)' }}>
             {samples.map(({ model, attrs, domain, label }) => <div key={label}>

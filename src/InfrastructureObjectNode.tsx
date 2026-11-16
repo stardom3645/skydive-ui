@@ -55,7 +55,7 @@ export const InfrastructureObjectNode = React.memo(({ model, icon, iconClass, hr
                     : <TopologyNodeStatusIndicator status={status} />}
             </div>
         </div>
-        <strong className="topology-object-node__name" title={model.name}>{model.name}</strong>
+        <strong className="topology-object-node__name">{model.name}</strong>
     </article>
 </foreignObject>
 })

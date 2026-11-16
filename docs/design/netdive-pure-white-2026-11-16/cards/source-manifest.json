@@ -1,0 +1,19 @@
+{
+  "sourceLive": "http://localhost:8098/ui_v2/",
+  "sourceCommit": "ae6eeac",
+  "snapshotReuse": {
+    "infra": "539 objects; user-vm-55.json",
+    "k8s": "343 objects; pod-55.json"
+  },
+  "cardSize": [
+    360,
+    112
+  ],
+  "scale": [
+    0.55,
+    0.33
+  ],
+  "graphRelations": "original DOM and transforms retained",
+  "fixtures": "rocky-95-airgap-replica-vm only in explicitly labeled name-test board; never inserted into graph",
+  "note": "current actual browser capture auto-fit52%; controlled boards use55/33%."
+}

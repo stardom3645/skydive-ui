@@ -42,7 +42,9 @@
     background: var(--topology-count-surface); color: var(--topology-count-text);
     font-size: var(--topology-count-size); line-height: var(--topology-count-height); font-weight: var(--topology-font-strong-weight);
     font-variant-numeric: tabular-nums; overflow: hidden;
+    border: 1px solid var(--topology-object-border);
 }
+.topology-object-node.is-group { box-shadow: inset 0 var(--topology-node-group-accent) 0 var(--topology-object-border); }
 /* One compact-node surface rule for both domains and groups. Relation/event
  * handlers stay on the existing D3 node; this does not change link visibility. */
 .netdive-topology-canvas .topology-scene .node.node-infrastructure-object > .node-card-bg {

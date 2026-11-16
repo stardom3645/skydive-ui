@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
-import { Card } from 'antd'
-import { TopologyNodeCard } from './TopologyNodeCard'
+import { TopologyHoverPreviewContent } from './TopologyHoverPreviewContent'
 import type { TopologyNodePresentation } from './TopologyNodePresentation'
 import { TOPOLOGY_HOVER_PREVIEW_WIDTH, TOPOLOGY_HOVER_PREVIEW_DELAY, topologyHoverPreviewEnabled, topologyHoverPreviewPosition, topologyHoverPreviewViewport } from './TopologyHoverPreviewLayout'
 import { TOPOLOGY_TOOLTIP_DISMISS_EVENT } from './TopologyTooltipAnchor'
@@ -11,7 +10,7 @@ export interface TopologyHoverPreviewCard {
     id: string; model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string; compact?: boolean; sourceWidth?: number
 }
 interface Props { getZoom: () => number; onInspect: (id: string) => void }
-interface State { card?: TopologyHoverPreviewCard; anchor?: DOMRect; source?: DOMRect; tokens?: React.CSSProperties; viewport?: { width: number; height: number } }
+interface State { card?: TopologyHoverPreviewCard; anchor?: DOMRect; source?: DOMRect; tokens?: React.CSSProperties; viewport?: { width: number; height: number }; previewHeight?: number }
 
 /** Independent state: hovering never updates Topology or its D3/React card roots. */
 export class TopologyHoverPreview extends React.PureComponent<Props, State> {
@@ -25,6 +24,7 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
     private anchorElement?: Element
     private suspended = false
     private panelResize?: ResizeObserver
+    private previewResize?: ResizeObserver
     private panelMutation?: MutationObserver
     private panelFrame = 0
     private panels: Element[] = []
@@ -37,6 +37,21 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
         document.addEventListener('mousedown', this.onOutsideMove, true)
         document.addEventListener('keydown', this.onKeyDown)
         document.addEventListener('visibilitychange', this.hide)
+    }
+    componentDidUpdate() {
+        const content = this.element.current?.querySelector<HTMLElement>('.topology-hover-content')
+        if (!content) return
+        this.measurePreview()
+        if (!this.previewResize && typeof ResizeObserver !== 'undefined') {
+            this.previewResize = new ResizeObserver(this.measurePreview)
+            this.previewResize.observe(content)
+        }
+    }
+    private measurePreview = () => {
+        const content = this.element.current?.querySelector<HTMLElement>('.topology-hover-content')
+        if (!content || !this.visible || this.disposed) return
+        const previewHeight = Math.ceil(content.getBoundingClientRect().height + 2)
+        if (previewHeight > 2 && previewHeight !== this.state.previewHeight) this.setState({ previewHeight })
     }
     componentWillUnmount() {
         this.disposed = true
@@ -62,7 +77,7 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
         this.anchorElement = undefined
         if (this.visible) {
             this.visible = false
-            if (!this.disposed) this.setState({ card: undefined, anchor: undefined, source: undefined })
+            if (!this.disposed) this.setState({ card: undefined, anchor: undefined, source: undefined, previewHeight: undefined })
         }
     }
     show(card: TopologyHoverPreviewCard, anchor: Element) {
@@ -111,6 +126,8 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
         return topologyHoverPreviewViewport({ width: window.innerWidth, height: window.innerHeight }, panels)
     }
     private stopPanelWatch() {
+        this.previewResize?.disconnect()
+        this.previewResize = undefined
         this.panelResize?.disconnect()
         this.panelMutation?.disconnect()
         if (this.panelFrame) window.cancelAnimationFrame(this.panelFrame)
@@ -178,7 +195,7 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
         if (!card || !anchor) return null
         const viewport = this.state.viewport || { width: window.innerWidth, height: window.innerHeight }
         const width = Math.max(1, Math.min(TOPOLOGY_HOVER_PREVIEW_WIDTH, viewport.width - 16))
-        const height = Math.min(card.model.height / card.model.width * width + 2, viewport.height - 16)
+        const height = Math.max(1, Math.min(this.state.previewHeight || 160, viewport.height - 16))
         const position = topologyHoverPreviewPosition(anchor, { width, height }, viewport)
         return createPortal(<>
             {source && <div className="topology-hover-source-halo" aria-hidden="true" data-source-id={card.id}
@@ -194,12 +211,7 @@ export class TopologyHoverPreview extends React.PureComponent<Props, State> {
             onKeyDown={event => {
                 if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); this.inspect() }
             }}>
-            <Card size="small" styles={{ body: { padding: 0 } }}>
-                <svg width="100%" height={card.model.height / card.model.width * width}
-                    viewBox={`${-card.model.width / 2} ${-card.model.height / 2} ${card.model.width} ${card.model.height}`}>
-                    <TopologyNodeCard model={card.model} icon={card.icon} iconClass={card.iconClass} href={card.href} showStatusBadges={false} />
-                </svg>
-            </Card>
+            <TopologyHoverPreviewContent model={card.model} icon={card.icon} iconClass={card.iconClass} href={card.href} />
         </div></>, document.body)
     }
 }
