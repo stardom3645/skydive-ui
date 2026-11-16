@@ -1,12 +1,16 @@
 import * as React from 'react'
 import type { Node } from './Topology'
 import type { TopologyNodePresentation } from './TopologyNodePresentation'
-import { TopologyObjectStatusBadge, TopologyTypeIcon } from './TopologyNodeCard'
+import { TopologyTypeIcon } from './TopologyNodeCard'
+import { TopologyNodeStatusIndicator, TopologyNodeCountBadge } from './TopologyNodeIndicators'
+import { topologyTokens } from './design-system/TopologyTokens'
 import './InfrastructureObjectNode.css'
 
 export type InfrastructureNodeView = 'cards' | 'objects-pilot' | 'objects'
-export const INFRASTRUCTURE_OBJECT_SIZE = { width: 360, height: 112 }
-export const INFRASTRUCTURE_OBJECT_GROUP_SIZE = { width: 360, height: 144 }
+export const INFRASTRUCTURE_OBJECT_SIZE = { width: topologyTokens.node.width, height: topologyTokens.node.height }
+export const INFRASTRUCTURE_OBJECT_GROUP_SIZE = INFRASTRUCTURE_OBJECT_SIZE
+export const INFRASTRUCTURE_OBJECT_GROUP_LAYOUT_SIZE = { width: topologyTokens.node.width, height: topologyTokens.layout.groupReservedHeight }
+export const infrastructureObjectLayoutSize = (group = false) => group ? INFRASTRUCTURE_OBJECT_GROUP_LAYOUT_SIZE : INFRASTRUCTURE_OBJECT_SIZE
 export const infrastructureObjectNodeSize = (group = false) => group ? INFRASTRUCTURE_OBJECT_GROUP_SIZE : INFRASTRUCTURE_OBJECT_SIZE
 const pilotTypes = new Set(['host', 'libvirt', 'device', 'nic', 'interface', 'port', 'bond',
     'bridge', 'ovsbridge', 'openvswitch', 'ovsport', 'vlan', 'tun', 'tap', 'tuntap', 'veth'])
@@ -39,18 +43,19 @@ export const InfrastructureObjectNode = React.memo(({ model, icon, iconClass, hr
     const expansion = model.fullyExpanded ? '전체 펼침' : model.expanded ? '일부 펼침' : '접힘'
     return <foreignObject className="topology-object-foreign" x={-size.width / 2} y={-size.height / 2} {...size}>
     <article className={`topology-object-node ${domain === 'kubernetes' ? 'kubernetes-object-node' : 'infrastructure-object-node'} ${model.group ? 'is-group' : ''}`}
-        aria-label={`${model.kind}: ${model.name}${model.context ? ` · ${model.context}` : ''} · ${status.label}`}>
-        <div className="infrastructure-object-node__identity" title={model.name}>
-            <TopologyTypeIcon icon={icon} iconClass={iconClass} href={href} />
-            <strong>{model.name}</strong>
+        aria-label={`${model.kind}: ${model.name}${model.context ? ` · ${model.context}` : ''} · ${status.label}${model.group ? ` · 직접 하위 ${model.children?.total || 0}개 · ${expansion}` : ''}`}>
+        <div className="topology-object-node__header">
+            <div className="topology-object-node__type" title={[model.kind, model.context].filter(Boolean).join(' · ')}>
+                <TopologyTypeIcon icon={icon} iconClass={iconClass} href={href} />
+                <span>{model.group && !model.kind.endsWith('그룹') ? `${model.kind} 그룹` : model.kind}</span>
+            </div>
+            <div className="topology-object-node__badge">
+                {model.group ? <TopologyNodeCountBadge count={model.children?.total || 0}
+                    description={`직접 하위 자원 ${model.children?.total || 0}개 · ${expansion} · ${status.label}. ${status.description}`} />
+                    : <TopologyNodeStatusIndicator status={status} />}
+            </div>
         </div>
-        <div className="infrastructure-object-node__meta">
-            <span className="infrastructure-object-node__kind" title={[model.kind, model.context].filter(Boolean).join(' · ')}>{[model.kind, model.context].filter(Boolean).join(' · ')}</span>
-            <TopologyObjectStatusBadge status={status} />
-        </div>
-        {model.group && <div className="infrastructure-object-node__group" aria-label={`직접 하위 ${model.children?.total || 0}개 · ${expansion}`}>
-            <span>직접 하위 <strong>{model.children?.total || 0}</strong>개</span><span>{expansion}</span>
-        </div>}
+        <strong className="topology-object-node__name" title={model.name}>{model.name}</strong>
     </article>
 </foreignObject>
 })

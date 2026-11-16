@@ -18,7 +18,7 @@ function displayOptionsProbe() {
         TopologyToolbarButton: 'toolbar-button', SettingOutlined: 'settings', InfrastructureVMLayoutControl: 'vm-layout',
         Tooltip: 'tooltip', LinkTagState: { Hidden: 1, EventBased: 2, Visible: 3 }, translate: (key: string) => key,
         AntCheckbox: 'checkbox', AntDropdown: 'dropdown', Button: 'button', EyeOutlined: 'eye', KeyboardArrowDown: 'arrow',
-        AntButton: 'button', DownOutlined: 'down', UpOutlined: 'up', NodeIndexOutlined: 'relations',
+        AntSegmented: 'segmented', AntButton: 'button', DownOutlined: 'down', UpOutlined: 'up', NodeIndexOutlined: 'relations',
         clsx: (...values: any[]) => values.filter(Boolean).join(' '),
         localStorage: { setItem: () => undefined },
         saveTopologyDisplayOptions: (value: any) => saved.push(value)
@@ -103,6 +103,21 @@ describe('Topology display options interactions', () => {
         assert.strictEqual(refreshes(), 2)
     })
 
+    it('persists the canvas pattern without filtering, relayout or closing open details', () => {
+        const { panel, saved, refreshes } = displayOptionsProbe()
+        panel.state.isInfrastructurePanelOpen = true
+        for (const value of ['dots', 'plain']) {
+            const control = findElement(panel.renderTopologyDisplayOptions({}), 'segmented')
+            assert.equal(control.props['aria-label'], '캔버스 배경')
+            control.props.onChange(value)
+            assert.equal(panel.state.topologyDisplayOptions.canvasPattern, value)
+            assert.equal(panel.state.isInfrastructurePanelOpen, true)
+        }
+        assert.equal(saved.length, 2)
+        assert.equal(refreshes(), 0)
+        panel.isKubernetesLayerActive = () => true
+        assert.ok(findElement(panel.renderTopologyDisplayOptions({}), 'segmented'))
+    })
     it('changes VM layout independently and excludes the Kubernetes layer', () => {
         const { panel, refreshes } = displayOptionsProbe()
         const layout = findElement(panel.renderTopologyDisplayOptions({}), 'vm-layout')
@@ -141,11 +156,12 @@ describe('Topology display options interactions', () => {
         const ast = ts.createSourceFile('App.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
         const getter = ast.statements.filter(ts.isVariableStatement).find(statement =>
             statement.declarationList.declarations.some(declaration => declaration.name.getText(ast) === 'getSavedTopologyDisplayOptions'))!
-        for (const [raw, expected] of [[null, true], ['{}', true], ['{"hideDownNodes":false}', false], ['{"hideDownNodes":true}', true], ['invalid', true]]) {
+        for (const [raw, expected] of [[null, true], ['{}', true], ['{"canvasPattern":"dots"}', true], ['{"canvasPattern":"invalid"}', true], ['{"hideDownNodes":false}', false], ['{"hideDownNodes":true}', true], ['invalid', true]]) {
             const context: any = { TOPOLOGY_DISPLAY_OPTIONS_STORAGE_KEY: 'probe', localStorage: { getItem: () => raw } }
             vm.createContext(context)
             vm.runInContext(ts.transpile(`${getter.getText(ast)}; this.result = getSavedTopologyDisplayOptions()`, { target: ts.ScriptTarget.ES2017 }), context)
             assert.equal(context.result.hideDownNodes, expected)
+            assert.equal(context.result.canvasPattern, typeof raw === 'string' && raw.includes('dots') ? 'dots' : 'plain')
         }
     })
     it('keeps the detail panel open when using inline view checkboxes', () => {

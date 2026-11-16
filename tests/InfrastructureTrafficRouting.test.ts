@@ -359,7 +359,7 @@ describe('Infrastructure traffic routing integration', () => {
         const probe = new context.Probe(), cards = [card('nic', 0, 1000), card('port', 1600, 0), card('host', 800, 500, 580, 440)]
         Object.assign(probe, { nodeTagActive: 'infrastructure', infrastructureTrafficRouteKey: '',
             infrastructureTrafficRouteCache: new Map(),
-            relocatedSwitchPorts: new Set(),
+            relocatedSwitchPorts: new Set(), topologyRouteFitsRenderedCards: () => true,
             infrastructureTrafficRoutes: new Map(), topologyEdgeBounds: (node: any) => ({ x: node.x, y: node.y, width: node.width, height: node.height }),
             topologyLaneItem: () => ({ above: 0, below: 0 }), isLinkVisible: () => true, linkDisplayOpacity: () => 1,
             nodes: new Map(), d3nodes: new Map(cards.map(c => [c.id, { ...c, data: { id: c.id, type: 1, wrapped: {} } }])) })

@@ -13,7 +13,7 @@ import { infrastructureObjectSemanticInfo } from './InfrastructureSemanticLayout
 
 /** Ant overlays live outside the SVG. Close them when their D3 anchor moves,
  * rather than leaving the previous position visible during pan or collapse. */
-const TopologyCardTooltip = ({ title, block = false, overflowOnly = false, children }: {
+export const TopologyCardTooltip = ({ title, block = false, overflowOnly = false, children }: {
     title: React.ReactNode; block?: boolean; overflowOnly?: boolean; children: React.ReactNode
 }) => {
     const anchor = React.useRef<HTMLSpanElement>(null)

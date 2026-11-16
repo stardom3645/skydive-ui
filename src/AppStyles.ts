@@ -16,6 +16,7 @@
  */
 
 import { createStyles, Theme } from '@material-ui/core'
+import { topologyLightVariables } from './design-system/TopologyTokens'
 
 const drawerWidth = 76
 const topologyLevelMenuWidth = 188
@@ -75,7 +76,7 @@ export const styles = (theme: Theme) => createStyles({
     '--netdive-recent-glass-header': 'rgba(248, 250, 252, 0.76)',
     '--netdive-recent-glass-header-hover': 'rgba(248, 250, 252, 0.94)',
     '--netdive-ant-shadow': '0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12)',
-    '--topology-bg': '#ffffff',
+    ...topologyLightVariables,
     '--topology-group-shade-opacity': 1,
     '--topology-group-surface-0': '#f1f6fd',
     '--topology-group-surface-1': '#eaf3ed',
@@ -87,21 +88,9 @@ export const styles = (theme: Theme) => createStyles({
     '--topology-group-rim-color': 'rgba(255, 255, 255, 0.92)',
     '--topology-group-shadow': 'rgba(0, 0, 0, 0.035)',
     '--topology-card-shadow': 'rgba(31, 45, 65, 0.14)',
-    '--topology-object-surface': 'rgba(255, 255, 255, 0.94)',
-    '--topology-object-border': '#e4ecf8',
-    '--topology-object-selected-border': '#3b82d0',
-    '--topology-object-text': '#25334b',
-    '--topology-object-muted': '#63748d',
-    '--topology-object-icon-surface': '#eef3fb',
-    '--topology-object-chip': '#f7faff',
-    '--topology-object-group-border': '#b8cdf0',
-    '--topology-group-guide-color': '#a6b1c0',
-    '--topology-group-guide-opacity': 0.62,
     '--topology-level-zone-stroke': '#c8d1de',
     '--topology-level-zone-fill': '#fcfdff',
     '--topology-level-label-fill': '#f4f6f9',
-    '--topology-level-panel-fill': '#fafafa',
-    '--topology-level-panel-start': '#ffffff',
     '--topology-level-panel-rim': 'rgba(217, 217, 217, 0.4)',
     '--topology-level-panel-shadow': '#8c8c8c',
     '--topology-level-label-stroke': '#e3e8ef',
@@ -113,13 +102,9 @@ export const styles = (theme: Theme) => createStyles({
     '--topology-level-label-active-fill': '#f3f8ff',
     '--topology-level-label-active-stroke': '#cfe2ff',
     '--topology-level-label-active-text': '#1677ff',
-    '--topology-hiera-links': '#c4ccd9',
     '--topology-link-overlays': '#d7dfeb',
     '--topology-link-overlay-selected': '#7288b8',
-    '--topology-links': '#9aa8c0',
-    '--topology-link-marker': '#8e9bb2',
     '--topology-link-label': '#334155',
-    '--topology-hiera-link': '#8ea0bc',
     '--topology-node-circle-fill': '#ffffff',
     '--topology-node-circle-stroke': '#c9d3e2',
     '--topology-node-overlay': '#d8e0ed',
@@ -128,7 +113,6 @@ export const styles = (theme: Theme) => createStyles({
     '--topology-node-selected-stroke': '#445f8f',
     '--topology-node-selected-disc': '#526f9f',
     '--topology-node-icon': '#f8fafc',
-    '--topology-node-name': '#0f172a',
     '--topology-node-name-wrap-fill': '#ffffff',
     '--topology-node-name-wrap-stroke': '#c6d2e4',
     '--topology-group-rect-fill': 'rgba(226, 236, 250, 0.42)',

@@ -1,21 +1,59 @@
 .topology-object-node {
-    box-sizing: border-box; width: 100%; height: 100%; padding: 12px 16px;
-    display: flex; flex-direction: column; gap: 8px;
-    font-family: var(--netdive-font-family); color: var(--topology-object-text, #25334b);
+    box-sizing: border-box; width: 100%; height: 100%;
+    padding: var(--topology-node-padding-y) var(--topology-node-padding-x);
+    display: flex; flex-direction: column; gap: var(--topology-node-name-gap); overflow: hidden;
+    font-family: var(--netdive-font-family); color: var(--topology-object-text);
+    background: transparent; border-radius: var(--topology-node-radius);
 }
-.infrastructure-object-node__identity { display: flex; align-items: center; gap: 10px; min-width: 0; height: 40px; }
-.topology-object-node .topology-object-icon { width: 36px; height: 36px; flex-basis: 36px; font-size: 24px; border-radius: var(--netdive-ant-radius, 6px); }
-.infrastructure-object-node__identity strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 26px; line-height: 36px; font-weight: 600; }
-.infrastructure-object-node__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: 32px; }
-.infrastructure-object-node__kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--topology-object-muted, #63748d); font-size: 22px; line-height: 32px; }
-.topology-object-node .topology-object-status { margin: 0; font-size: 22px; line-height: 30px; padding: 0 6px; }
-.infrastructure-object-node__meta > .topology-card-tooltip-anchor { flex-shrink: 0; }
-.infrastructure-object-node__group { display: flex; justify-content: space-between; gap: 8px; font-size: 20px; line-height: 24px; color: var(--topology-object-muted, #63748d); }
-.infrastructure-object-node__group strong { font-weight: 600; color: var(--topology-object-text, #25334b); }
-.topology-scene .node-infrastructure-object.node-group-card > .node-card-bg { stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
-.topology-scene .node-infrastructure-object.node-group-card.node-selected > .node-card-bg { stroke-dasharray: none; }
-/* Status lives in the badge. Only actual selection paints the blue rim. */
-.topology-scene .node-infrastructure-object > .node-card-bg { filter: none; }
-.topology-scene .node-infrastructure-object.node-selected > .node-card-bg {
-    stroke: var(--topology-object-selected-border, #1677ff); stroke-width: 2px; vector-effect: non-scaling-stroke;
+.topology-object-node__header {
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--topology-node-badge-slot);
+    gap: var(--topology-node-header-gap); align-items: center;
+    height: var(--topology-node-header-height); flex: 0 0 var(--topology-node-header-height);
+}
+.topology-object-node__type {
+    display: flex; align-items: center; gap: var(--topology-node-type-gap); min-width: 0;
+    font-size: var(--topology-node-type-size); line-height: var(--topology-node-type-line);
+    font-weight: var(--topology-font-regular-weight); color: var(--topology-object-muted); white-space: nowrap;
+}
+.topology-object-node__type > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.topology-object-node .topology-object-icon {
+    width: var(--topology-node-icon-size); height: var(--topology-node-icon-size);
+    flex: 0 0 var(--topology-node-icon-size); font-size: calc(var(--topology-node-icon-size) - 2px);
+    color: inherit; background: none; border: 0; border-radius: 0;
+}
+.topology-object-node .topology-object-icon img { filter: grayscale(1); opacity: .85; }
+.topology-object-node__badge { display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
+.topology-object-node__badge .topology-card-tooltip-anchor { display: inline-flex; flex-shrink: 0; }
+.topology-object-node__name {
+    min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; overflow-wrap: anywhere; white-space: normal;
+    height: calc(var(--topology-node-name-line) * 2); flex: 0 0 calc(var(--topology-node-name-line) * 2);
+    font-size: var(--topology-node-name-size); line-height: var(--topology-node-name-line); font-weight: var(--topology-font-strong-weight);
+}
+.topology-node-status { display: inline-flex; align-items: center; justify-content: center;
+    width: var(--topology-node-status-size); height: var(--topology-node-status-size);
+    font-size: var(--topology-node-status-size); color: var(--topology-status-unknown); }
+.topology-node-status.is-normal { color: var(--topology-status-normal); }
+.topology-node-status.is-warning { color: var(--topology-status-warning); }
+.topology-node-status.is-critical { color: var(--topology-status-critical); }
+.topology-node-count {
+    display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+    width: var(--topology-count-width); height: var(--topology-count-height); border-radius: var(--topology-count-radius);
+    background: var(--topology-count-surface); color: var(--topology-count-text);
+    font-size: var(--topology-count-size); line-height: var(--topology-count-height); font-weight: var(--topology-font-strong-weight);
+    font-variant-numeric: tabular-nums; overflow: hidden;
+}
+/* One compact-node surface rule for both domains and groups. Relation/event
+ * handlers stay on the existing D3 node; this does not change link visibility. */
+.netdive-topology-canvas .topology-scene .node.node-infrastructure-object > .node-card-bg {
+    fill: var(--topology-object-surface); stroke: var(--topology-object-border);
+    stroke-width: var(--topology-node-stroke); stroke-dasharray: none; vector-effect: non-scaling-stroke;
+    filter: drop-shadow(var(--topology-node-shadow));
+}
+.netdive-topology-canvas .topology-scene .node.node-infrastructure-object:hover > .node-card-bg {
+    stroke: var(--topology-node-hover-border); filter: drop-shadow(var(--topology-node-hover-shadow));
+}
+.netdive-topology-canvas .topology-scene .node.node-infrastructure-object.node-selected > .node-card-bg,
+.netdive-topology-canvas .topology-scene .node.node-infrastructure-object:has(> .node-object-content:focus-visible) > .node-card-bg {
+    stroke: var(--topology-object-selected-border); stroke-width: var(--topology-node-selected-stroke); filter: none;
 }

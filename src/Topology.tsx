@@ -32,7 +32,9 @@ import { groupViewportTranslation } from './TopologyGroupViewport'
 import { timerFlush } from 'd3-timer'
 import { TopologyCaptureIndicator } from './TopologyCaptureIndicator'
 import { TopologyNodeCard } from './TopologyNodeCard'
-import { TopologyObjectNode, InfrastructureNodeView, INFRASTRUCTURE_OBJECT_SIZE, infrastructureObjectNodeEnabled, infrastructureObjectNodeSize } from './InfrastructureObjectNode'
+import { TopologyObjectNode, InfrastructureNodeView, INFRASTRUCTURE_OBJECT_SIZE, infrastructureObjectNodeEnabled, infrastructureObjectNodeSize, infrastructureObjectLayoutSize } from './InfrastructureObjectNode'
+import { topologyTokens, topologyComponentVariables, TopologyCanvasPattern } from './design-system/TopologyTokens'
+import './design-system/TopologyCanvas.css'
 import { TopologyHoverPreview, TopologyHoverPreviewCard } from './TopologyHoverPreview'
 import { topologyCardDimensions, topologyNodePresentation, topologyGroupFullyExpanded, topologyNodeStatusPresentation, topologyLayerCardLayouts, TopologyCardLayout } from './TopologyNodePresentation'
 import { topologyLaneBounds, topologyLaneOffsets, topologyLaneSeparators, INFRASTRUCTURE_TRAFFIC_LANE_GAP, INFRASTRUCTURE_HOST_CAPTION_GAP } from './TopologyLaneSpacing'
@@ -638,6 +640,8 @@ interface Props {
     vmNetworkMap?: MoldVMNetworkMap
     moldNetworkFocusID?: string
     infrastructureVMLayout?: InfrastructureVMLayoutMode
+    canvasPattern?: TopologyCanvasPattern
+    topologyTheme?: 'light' | 'dark'
     infrastructureNodeView?: InfrastructureNodeView
     kubernetesNodeView?: 'cards' | 'objects'
     onInfrastructureVMLayoutResult?: (result: { wrappedVMs: number; rowCount: number; reason: string }) => void
@@ -2670,7 +2674,7 @@ export class Topology extends React.Component<Props, {}> {
     }
 
     private topologyLayoutCardHeight(node: D3Node): number {
-        if ((this.relationshipExplorer || this.props?.infrastructureNodeView && this.props.infrastructureNodeView !== 'cards' || this.props?.kubernetesNodeView === 'objects') && this.usesCompactObjectNode(node)) return infrastructureObjectNodeSize(node.data.type === WrapperType.Group).height
+        if ((this.relationshipExplorer || this.props?.infrastructureNodeView && this.props.infrastructureNodeView !== 'cards' || this.props?.kubernetesNodeView === 'objects') && this.usesCompactObjectNode(node)) return infrastructureObjectLayoutSize(node.data.type === WrapperType.Group).height
         const cached = this.cardHeightCache?.get(node)
         if (cached !== undefined) return cached
         const height = topologyCardDimensions(node.data.wrapped, node.data.type === WrapperType.Group,
@@ -2680,6 +2684,19 @@ export class Topology extends React.Component<Props, {}> {
                 memberNetworkSummary: member => this.topologyCardNetworkSummary(member) }).height
         this.cardHeightCache?.set(node, height)
         return height
+    }
+
+    /** Painted group height is smaller than its stable lane reservation. */
+    private topologyRenderedCardHeight(node: D3Node): number {
+        return this.usesCompactObjectNode(node) ? infrastructureObjectNodeSize(node.data.type === WrapperType.Group).height
+            : this.topologyLayoutCardHeight(node)
+    }
+
+    private topologyRouteFitsRenderedCards(sourceID: string, targetID: string): boolean {
+        return [sourceID, targetID].every(id => {
+            const node = this.d3nodes.get(id)
+            return !node || this.topologyRenderedCardHeight(node) === this.topologyLayoutCardHeight(node)
+        })
     }
 
     private topologyCardNetworkSummary(node: Node): string | undefined {
@@ -2711,7 +2728,7 @@ export class Topology extends React.Component<Props, {}> {
     private topologyEdgeBounds(node: D3Node) {
         const visible = node.data.type !== WrapperType.Hidden && node.data.wrapped !== this.root
         return { x: node.x, y: node.y, width: visible ? this.topologyLayoutCardWidth(node) : 0,
-            height: visible ? this.topologyLayoutCardHeight(node) : 0 }
+            height: visible ? this.topologyRenderedCardHeight(node) : 0 }
     }
 
     private shiftHierarchySubtreeX(node: D3Node, delta: number) {
@@ -2987,6 +3004,7 @@ export class Topology extends React.Component<Props, {}> {
             }
             const painted = this.topologyLaneItem(node)
             return { id: node.data.id, parentID: node.parent?.data.id, hostID, ...this.topologyEdgeBounds(node),
+                height: node.data.type === WrapperType.Hidden ? 0 : this.topologyLayoutCardHeight(node),
                 above: node.data.type === WrapperType.Hidden ? 0 : painted.above,
                 below: node.data.type === WrapperType.Hidden ? 0 : painted.below,
                 type: String(node.data.wrapped.data?.Type || '').toLowerCase(), weight: node.data.wrapped.getWeight(),
@@ -5920,7 +5938,7 @@ export class Topology extends React.Component<Props, {}> {
         // Kubernetes ownership uses the existing solid-link renderer. Do not
         // add a second hierarchy path over a collected workload/Pod link.
         const edges = this.relationshipExplorer || this.nodeTagActive.toLowerCase() === 'kubernetes' ? [] : root.links()
-        const hieraLinker = (edge: any) => (!this.relocatedSwitchPorts.has(edge.source.data.id) && !this.relocatedSwitchPorts.has(edge.target.data.id)
+        const hieraLinker = (edge: any) => (this.topologyRouteFitsRenderedCards(edge.source.data.id, edge.target.data.id) && !this.relocatedSwitchPorts.has(edge.source.data.id) && !this.relocatedSwitchPorts.has(edge.target.data.id)
             && this.infrastructureCompactPlan?.routes.get(`hierarchy:${edge.source.data.id}->${edge.target.data.id}`)?.path) || topologyCardEdge(
             this.topologyEdgeBounds(edge.source), this.topologyEdgeBounds(edge.target), true)
 
@@ -6253,12 +6271,14 @@ export class Topology extends React.Component<Props, {}> {
             const card = self.hoverPreviewCards.get(d.data.id)
             if (card) self.hoverPreview?.show(card, this)
         }).on('mouseleave', d => { this.overNode(d.data.id, false); this.hoverPreview?.leave() })
-        // Group distinction comes from its rim, not stacked decorations.
+        // Compact groups use a type label and count; no stacked backplate is needed.
         node.selectAll('rect.node-group-backplate').remove()
-        node.select('rect.node-card-bg').attr('x', d => -self.topologyLayoutCardWidth(d) / 2)
-            .attr('y', d => -self.topologyLayoutCardHeight(d) / 2)
-            .attr('width', d => self.topologyLayoutCardWidth(d)).attr('height', d => self.topologyLayoutCardHeight(d))
-        node.select('g.node-pinned text').attr('y', d => -self.topologyLayoutCardHeight(d) / 2 - 12)
+        node.select('rect.node-card-bg')
+            .attr('rx', d => self.usesCompactObjectNode(d) ? topologyTokens.node.radius : 14)
+            .attr('ry', d => self.usesCompactObjectNode(d) ? topologyTokens.node.radius : 14).attr('x', d => -self.topologyLayoutCardWidth(d) / 2)
+            .attr('y', d => -self.topologyRenderedCardHeight(d) / 2)
+            .attr('width', d => self.topologyLayoutCardWidth(d)).attr('height', d => self.topologyRenderedCardHeight(d))
+        node.select('g.node-pinned text').attr('y', d => -self.topologyRenderedCardHeight(d) / 2 - 12)
         this.renderNodeContents(node, metricsIndex)
         node.transition().duration(this.infrastructureLayoutTransition || this.startup?.loading ? 0 : animDuration).style('opacity', 1).attr('transform', d => `translate(${d.x},${d.y})`)
         node.filter(d => d.data.wrapped.state.selected).raise()
@@ -6318,7 +6338,7 @@ export class Topology extends React.Component<Props, {}> {
         node.select('g.node-capture-status').each(function (d) {
             const capturing = attributes(d.data.wrapped).badges.some(badge => badge.className === 'node-badge-capture')
             if (capturing) {
-                const y = -self.topologyLayoutCardHeight(d) / 2
+                const y = -self.topologyRenderedCardHeight(d) / 2
                 const key = `capture:${y}`
                 if (self.objectCardRenderKeys.get(this) !== key) {
                     self.objectCardRenderKeys.set(this, key)
@@ -6339,10 +6359,10 @@ export class Topology extends React.Component<Props, {}> {
             const merged = enter.merge(badges)
             merged.attr('class', badge => `node-badge ${badge.className || ''}`)
             merged.select('rect').attr('x', (_, index) => self.topologyLayoutCardWidth(d) / 2 - 24 - index * 28)
-                .attr('y', -self.topologyLayoutCardHeight(d) / 2 - 12).attr('fill', badge => badge.fill || '#6975a9')
+                .attr('y', -self.topologyRenderedCardHeight(d) / 2 - 12).attr('fill', badge => badge.fill || '#6975a9')
             merged.select('text').attr('class', badge => badge.iconClass || '')
                 .attr('x', (_, index) => self.topologyLayoutCardWidth(d) / 2 - 12 - index * 28)
-                .attr('y', -self.topologyLayoutCardHeight(d) / 2 + 6)
+                .attr('y', -self.topologyRenderedCardHeight(d) / 2 + 6)
                 .attr('fill', badge => badge.stroke || 'var(--topology-node-name-wrap-fill)').text(badge => badge.text)
         })
     }
@@ -6473,7 +6493,8 @@ export class Topology extends React.Component<Props, {}> {
         const edges = links.filter(link => ids.has(link.source.id) && ids.has(link.target.id))
             .map(link => ({ id: `relation:${link.id}`, sourceID: link.source.id, targetID: link.target.id }))
         const originalPreferred = this.infrastructureCompactPlan?.routes || new Map<string, CompactRoute>()
-        const movedEdges = new Set(edges.filter(edge => this.relocatedSwitchPorts.has(edge.sourceID) || this.relocatedSwitchPorts.has(edge.targetID)).map(edge => edge.id))
+        const movedEdges = new Set(edges.filter(edge => this.relocatedSwitchPorts.has(edge.sourceID) || this.relocatedSwitchPorts.has(edge.targetID)
+            || !this.topologyRouteFitsRenderedCards(edge.sourceID, edge.targetID)).map(edge => edge.id))
         const preferred = new Map(Array.from(originalPreferred).filter(([id]) => !movedEdges.has(id)))
         const regions = this.infrastructureCompactPlan?.bundles || []
         const key = JSON.stringify([cards, edges, edges.map(edge => preferred.get(edge.id)?.path), regions])
@@ -6633,7 +6654,8 @@ export class Topology extends React.Component<Props, {}> {
         }
 
         var wrapperLink = (d: Link, margin: number) => {
-            const compact = this.infrastructureTrafficRoutes?.get(`relation:${d.id}`) || this.infrastructureCompactPlan?.routes.get(`relation:${d.id}`)
+            const compact = this.infrastructureTrafficRoutes?.get(`relation:${d.id}`)
+                || (this.topologyRouteFitsRenderedCards(d.source.id, d.target.id) ? this.infrastructureCompactPlan?.routes.get(`relation:${d.id}`) : undefined)
             if (compact) return compact.path
             var dSource = resolveEndpoint(d, "source")
             var dTarget = resolveEndpoint(d, "target")
@@ -6646,8 +6668,8 @@ export class Topology extends React.Component<Props, {}> {
                 const source = this.d3nodes.get(dSource.node.id)!
                 const target = this.d3nodes.get(dTarget.node.id)!
                 return topologyCardEdge(
-                    { x: dSource.x, y: dSource.y, width: this.topologyLayoutCardWidth(source), height: this.topologyLayoutCardHeight(source) },
-                    { x: dTarget.x, y: dTarget.y, width: this.topologyLayoutCardWidth(target), height: this.topologyLayoutCardHeight(target) })
+                    { x: dSource.x, y: dSource.y, width: this.topologyLayoutCardWidth(source), height: this.topologyRenderedCardHeight(source) },
+                    { x: dTarget.x, y: dTarget.y, width: this.topologyLayoutCardWidth(target), height: this.topologyRenderedCardHeight(target) })
             }
 
             var line = linkerCache.get(d.id)
@@ -7254,9 +7276,10 @@ export class Topology extends React.Component<Props, {}> {
                 && (!this.props.nodeVisible || this.props.nodeVisible(node)))
         return (
             <div
-                className={this.props.className}
+                className={`netdive-topology-canvas ${this.props.className || ''}`}
+                data-canvas-pattern={this.props.canvasPattern || 'plain'} data-topology-theme={this.props.topologyTheme || 'light'}
                 ref={node => this.svgDiv = node}
-                style={{ position: 'relative' }}
+                style={{ ...topologyComponentVariables, position: 'relative' }}
             >
                 <ResizeObserver
                     onResize={(rect) => { this.onResize(rect) }} />

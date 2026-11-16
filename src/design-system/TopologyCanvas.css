@@ -1,0 +1,35 @@
+.netdive-topology-canvas { background-color: var(--topology-bg); }
+.netdive-topology-canvas[data-canvas-pattern="dots"] {
+    background-image: radial-gradient(circle, var(--topology-canvas-dot-color) var(--topology-canvas-dot-radius), transparent calc(var(--topology-canvas-dot-radius) + .1px));
+    background-size: var(--topology-canvas-dot-step) var(--topology-canvas-dot-step);
+    background-position: 0 0;
+}
+/* The pattern is on the HTML viewport, outside the transformed SVG scene.
+ * Opaque node surfaces mask dots; pan/zoom never changes the screen tile size. */
+.netdive-topology-canvas[data-topology-theme="light"] .topology-group-region__base,
+.netdive-topology-canvas[data-topology-theme="light"] .topology-group-region__pattern { display: none; }
+.netdive-topology-canvas[data-topology-theme="light"] .topology-group-region .topology-group-region__shade,
+.netdive-topology-canvas[data-topology-theme="light"] .topology-namespace-region__shade {
+    fill: none; stroke: var(--topology-group-guide-color); stroke-width: var(--topology-region-stroke);
+    stroke-opacity: 1; vector-effect: non-scaling-stroke; filter: none;
+}
+.netdive-topology-canvas[data-topology-theme="light"] .infrastructure-vm-bundle,
+.netdive-topology-canvas[data-topology-theme="light"] .infrastructure-vm-bundle[data-row-tone] {
+    fill: none; stroke: var(--topology-bundle-border); stroke-width: var(--topology-bundle-stroke);
+}
+.netdive-topology-canvas[data-topology-theme="light"] .infrastructure-level-separator {
+    stroke: var(--topology-layer-guide-color); stroke-opacity: 1; stroke-width: var(--topology-layer-stroke);
+}
+.netdive-topology-canvas[data-topology-theme="light"] .topology-host-caption__name {
+    color: var(--topology-region-label-color); background: var(--topology-bg);
+    font-size: var(--topology-region-label-size); line-height: var(--topology-region-label-line);
+}
+.topology-canvas-pattern-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topology-canvas-pattern-control > span { white-space: nowrap; }
+
+/* Reuse the established Dark theme roles rather than introducing a new theme. */
+.netdive-topology-canvas[data-topology-theme="dark"] {
+    --topology-count-surface: var(--topology-object-chip);
+    --topology-count-text: var(--topology-object-text);
+    --topology-node-hover-border: var(--topology-object-group-border);
+}

@@ -81,7 +81,10 @@
     "test": "TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\"}' mocha -r ts-node/register tests/**/*.test.ts",
     "coverage": "nyc -r lcov -e .ts -x \"*.test.ts\" npm run test",
     "postinstall": "node scripts/prepare-d3-color.cjs",
-    "prepare:d3-color": "node scripts/prepare-d3-color.cjs"
+    "prepare:d3-color": "node scripts/prepare-d3-color.cjs",
+    "design:preview": "NODE_OPTIONS=--openssl-legacy-provider webpack serve --config tests/visual/webpack.design-system.config.js --mode development",
+    "design:build": "NODE_OPTIONS=--openssl-legacy-provider webpack --config tests/visual/webpack.design-system.config.js --mode production",
+    "design:tokens": "node scripts/export-topology-tokens.cjs"
   },
   "repository": {
     "type": "git",

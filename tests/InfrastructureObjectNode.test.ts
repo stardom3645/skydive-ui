@@ -1,3 +1,4 @@
+import { topologyTokens } from '../src/design-system/TopologyTokens'
 import { isKubernetesTopologyData } from '../src/KubernetesInfrastructureEvidence'
 import { strict as assert } from 'assert'
 import * as fs from 'fs'
@@ -10,14 +11,14 @@ import { topologyCardEdge } from '../src/TopologyEdgePresentation'
 const source = fs.readFileSync(path.resolve(__dirname, '../src/InfrastructureObjectNode.tsx'), 'utf8')
 const ast = ts.createSourceFile('Object.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const declarations = ast.statements.filter(ts.isVariableStatement).filter(statement =>
-    statement.declarationList.declarations.some(d => ['pilotTypes', 'INFRASTRUCTURE_OBJECT_SIZE', 'INFRASTRUCTURE_OBJECT_GROUP_SIZE', 'infrastructureObjectNodeSize', 'infrastructureObjectNodeEnabled', 'infrastructureObjectNodeStatus'].includes(d.name.getText(ast))))
+    statement.declarationList.declarations.some(d => ['pilotTypes', 'INFRASTRUCTURE_OBJECT_SIZE', 'INFRASTRUCTURE_OBJECT_GROUP_SIZE', 'INFRASTRUCTURE_OBJECT_GROUP_LAYOUT_SIZE', 'infrastructureObjectLayoutSize', 'infrastructureObjectNodeSize', 'infrastructureObjectNodeEnabled', 'infrastructureObjectNodeStatus'].includes(d.name.getText(ast))))
     .map(s => s.getText(ast).replace(/^export /, '')).join('\n')
 const topology = ts.createSourceFile('Topology.tsx', fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const component = topology.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
-const names = ['usesInfrastructureObjectNode', 'usesCompactObjectNode', 'topologyLayoutCardWidth', 'topologyLayoutCardHeight', 'componentDidUpdate', 'expandAllNodes']
+const names = ['usesInfrastructureObjectNode', 'usesCompactObjectNode', 'topologyLayoutCardWidth', 'topologyLayoutCardHeight', 'topologyRenderedCardHeight', 'topologyEdgeBounds', 'topologyRouteFitsRenderedCards', 'componentDidUpdate', 'expandAllNodes']
 const methods = component.members.filter(m => m.name && names.includes(m.name.getText(topology))).map(m => m.getText(topology)).join('\n')
 function graph() {
-    const context: any = { isKubernetesTopologyData, topologyCardDimensions, WrapperType: { Group: 3, Hidden: 2 } }
+    const context: any = { topologyTokens, isKubernetesTopologyData, topologyCardDimensions, WrapperType: { Group: 3, Hidden: 2 } }
     vm.createContext(context)
     vm.runInContext(ts.transpile(`${declarations}\nclass Graph { ${methods} }; this.Graph = Graph; this.status = infrastructureObjectNodeStatus`, { target: ts.ScriptTarget.ES2018 }), context)
     const result = new context.Graph()
@@ -39,6 +40,7 @@ describe('Infrastructure object pilot boundaries and geometry', () => {
                 assert.equal(g.usesCompactObjectNode(n), true)
                 assert.equal(g.topologyLayoutCardWidth(n), 360)
                 assert.equal(g.topologyLayoutCardHeight(n), group ? 144 : 112)
+                assert.equal(g.topologyRenderedCardHeight(n), 112)
                 n.data.wrapped.state.selected = true
                 assert.equal(g.topologyLayoutCardWidth(n), 360)
             }
@@ -153,10 +155,22 @@ describe('Infrastructure object pilot boundaries and geometry', () => {
         g.props.infrastructureNodeView = 'objects-pilot'
         assert.equal(g.topologyLayoutCardWidth(n), 360); assert.equal(g.topologyLayoutCardHeight(n), 112)
     })
+    it('reserves the established group layout while clipping routes to the shared 112px optical box', () => {
+        const g = graph(), host = node('host'), group = node('libvirt', {}, true)
+        g.props.infrastructureNodeView = 'objects'
+        g.d3nodes = new Map([['host', host], ['group', group]])
+        const before = JSON.stringify([host, group])
+        assert.equal(g.topologyLayoutCardHeight(group), 144)
+        assert.equal(g.topologyRenderedCardHeight(group), 112)
+        assert.equal(g.topologyEdgeBounds(group).height, 112)
+        assert.equal(g.topologyRouteFitsRenderedCards('host', 'group'), false)
+        assert.equal(g.topologyRouteFitsRenderedCards('host', 'host'), true)
+        assert.equal(JSON.stringify([host, group]), before)
+    })
     it('clips mixed card/object links to each visible border in both directions', () => {
         const g = graph(), host = node('host'), group = node('libvirt', {}, true)
-        const a = { x: 20, y: 50, width: g.topologyLayoutCardWidth(host), height: g.topologyLayoutCardHeight(host) }
-        const b = { x: 100, y: 1000, width: g.topologyLayoutCardWidth(group), height: g.topologyLayoutCardHeight(group) }
+        const a = { x: 20, y: 50, width: g.topologyLayoutCardWidth(host), height: g.topologyRenderedCardHeight(host) }
+        const b = { x: 100, y: 1000, width: g.topologyLayoutCardWidth(group), height: g.topologyRenderedCardHeight(group) }
         for (const [start, end] of [[a, b], [b, a]]) {
             const route = topologyCardEdge(start, end)
             const nums = route.match(/-?[\d.]+/g)!.map(Number), direction = end.y > start.y ? 1 : -1

@@ -119,7 +119,7 @@ function populate(graph: any, count: number) {
 
 function Preview() {
     const ref = React.useRef<Topology>(null)
-    const [view, setView] = React.useState<InfrastructureNodeView>('cards'), [epoch, setEpoch] = React.useState(0)
+    const [view, setView] = React.useState<InfrastructureNodeView>(new URLSearchParams(location.search).get('nodes') === 'all' ? 'objects' : 'cards'), [epoch, setEpoch] = React.useState(0)
     const [status, setStatus] = React.useState('준비'), [busy, setBusy] = React.useState(false)
     const [selected, setSelected] = React.useState(''), [results, setResults] = React.useState<any[]>([])
     const settle = async () => {
@@ -228,18 +228,18 @@ function Preview() {
             switchView: async (mode: InfrastructureNodeView) => { flushSync(() => setView(mode)); await settle(); return audit() } }
     }, [])
     return <ConfigProvider><main className="netdive-ant-theme" style={tokens}>
-        <Space style={{ padding: 12 }}><strong>Infrastructure 객체 노드 · production A/B</strong>
+        <Space style={{ padding: 12 }}><strong>합성 fixture · production renderer / 실제 관계 아님</strong>
             <Button disabled={busy} onClick={() => run()}>성능 비교 실행</Button>
             <Switch checked={view !== 'cards'} disabled={busy} checkedChildren="객체형" unCheckedChildren="카드형"
                 onChange={checked => setView(checked ? objectView : 'cards')} />
             <Button disabled={busy} onClick={() => ref.current?.zoomFit()}>화면 맞춤</Button>
-            <span role="status">{status}</span><span data-selection={selected}>선택: {selected || '없음'}</span></Space>
+            <Button onClick={() => ref.current?.setZoomLevel(.55, false)}>55%</Button><Button onClick={() => ref.current?.setZoomLevel(.33, false)}>33%</Button><span role="status">{status}</span><span data-selection={selected}>선택: {selected || '없음'}</span></Space>
         <Topology key={epoch} ref={ref} className="object-pilot-topology" resourceDataEnabled={false}
             infrastructureVMLayout="compact" infrastructureNodeView={view} kubernetesNodeView={view === 'cards' ? 'cards' : 'objects'}
             nodeVisible={node => !kubernetes || !['replicaset', 'service'].includes(String(node.data.Type))} groupSize={6}
             sortNodesFnc={(a, b) => a.id.localeCompare(b.id)} onClick={noop}
             nodeAttrs={node => config.nodeAttrs(node)} linkAttrs={link => config.linkAttrs(link)}
-            defaultNodeTag={() => 'infrastructure'} defaultLinkTagMode={() => LinkTagState.Visible}
+            defaultNodeTag={() => 'infrastructure'} defaultLinkTagMode={() => new URLSearchParams(location.search).get('connections') === 'event-based' ? LinkTagState.EventBased : LinkTagState.Visible}
             onNodeSelected={(node, active) => { if (active) setSelected(node.id) }}
             onNodeClicked={node => ref.current?.selectNode(node.id)} onNodeDblClicked={node => ref.current?.expand(node)}
             onLinkSelected={noop} onLinkTagChange={noop} />

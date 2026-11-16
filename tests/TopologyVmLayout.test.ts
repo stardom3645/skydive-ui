@@ -22,7 +22,7 @@ const file = fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'ut
 const ast = ts.createSourceFile('Topology.tsx', file, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const component = ast.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
 const names = ['compactVmLayerKind', 'compactVmLayerLayout', 'shiftHierarchySubtreeX', 'topologyLayoutCardWidth',
-    'topologyLayoutCardHeight', 'topologyCardNetworkSummary', 'compactHostSubtreeLayout', 'isHostSubtreeRoot', 'visibleHostSubtreeNodes',
+    'topologyLayoutCardHeight', 'topologyRenderedCardHeight', 'topologyCardNetworkSummary', 'compactHostSubtreeLayout', 'isHostSubtreeRoot', 'visibleHostSubtreeNodes',
     'horizontalNodeBounds', 'separateTopologyBranches', 'topologyLaneItem', 'separateTopologyLanes', 'applyInfrastructureCompactLayout', 'topologyEdgeBounds',
     'infrastructureSceneLayoutKey', 'renderTree', 'relayoutInfrastructureVMs', 'infrastructureInitialPlanCache']
 const methods = component.members.filter(n => n.name && names.includes(n.name.getText(ast))).map(n => n.getText(ast)).join('\n')
@@ -39,6 +39,7 @@ vm.createContext(context)
 vm.runInContext(ts.transpile(`${stackOffset}\nclass Probe { ${methods} }; this.Probe = Probe`, { target: ts.ScriptTarget.ES2018 }), context)
 
 // Display labels are supplied by the surrounding app; exercise layout independently.
+context.Probe.prototype.usesCompactObjectNode = () => false
 context.Probe.prototype.topologyNodeDisplayName = (node: any) => node.data.wrapped.data.Name || node.data.id
 
 const wrapper = (id: string, weight: number, type = 1, children: any[] = []): any => ({
@@ -272,6 +273,26 @@ function assertCentered(root: any, probe: any, id: string) {
         }
     }
 }
+
+describe('Compact packing reserves', () => {
+    it('keeps hidden alignment wrappers dimensionless when visible card height is separated from layout space', () => {
+        const { root, probe, apply } = scene(8)
+        apply()
+        probe.props = { infrastructureVMLayout: 'compact' }
+        probe.nodes = new Map(root.descendants().filter((n: any) => n.data.type !== 2).map((n: any) => [n.data.id, n.data.wrapped]))
+        probe.links = new Map(); probe.visibleLinks = () => []
+        probe.viewSize = () => ({ width: 1600, height: 900 })
+        const original = context.infrastructureCompactLayout
+        let received: any[] = []
+        context.infrastructureCompactLayout = (cards: any[], ...args: any[]) => { received = cards; return original(cards, ...args) }
+        try {
+            probe.applyInfrastructureCompactLayout(root)
+            const spacers = received.filter(card => card.width === 0)
+            assert.ok(spacers.length > 0)
+            assert.ok(spacers.every(card => card.height === 0), 'Invisible hierarchy spacers must never consume painted/reserved card height')
+        } finally { context.infrastructureCompactLayout = original }
+    })
+})
 
 describe('VM row placement', () => {
     it('passes the retained Compact partition through real VM NIC expansion and collapse', () => {

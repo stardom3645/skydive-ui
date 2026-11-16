@@ -1,3 +1,4 @@
+import type { TopologyCanvasPattern } from './design-system/TopologyTokens'
 import { TopologyMessageQueue } from './TopologyMessageQueue'
 import { TopologySearchEntry, topologySearchEntry, createTopologySearchIndex, normalizeTopologySearch } from './TopologySearch'
 import { MoldNetworkViewControl } from './MoldNetworkViewControl'
@@ -326,10 +327,11 @@ const getSavedTopologyDisplayOptions = (): TopologyDisplayOptions => {
     const raw = localStorage.getItem(TOPOLOGY_DISPLAY_OPTIONS_STORAGE_KEY)
     const parsed = raw ? JSON.parse(raw) : {}
     return {
-      hideDownNodes: parsed?.hideDownNodes !== false
+      hideDownNodes: parsed?.hideDownNodes !== false,
+      canvasPattern: parsed?.canvasPattern === 'dots' ? 'dots' : 'plain'
     }
   } catch (e) {
-    return { hideDownNodes: true }
+    return { hideDownNodes: true, canvasPattern: 'plain' }
   }
 }
 
@@ -432,6 +434,7 @@ interface State {
 }
 
 interface TopologyDisplayOptions {
+  canvasPattern: TopologyCanvasPattern
   hideDownNodes: boolean
 }
 
@@ -701,8 +704,8 @@ class App extends React.Component<Props, State> {
     super(props)
 
     this.state = {
-      kubernetesObjectNodes: false,
-      infrastructureObjectNodes: false,
+      kubernetesObjectNodes: true,
+      infrastructureObjectNodes: true,
       infrastructureVMLayout: 'compact',
       isContextMenuOn: "none",
       contextMenuX: 0,
@@ -2284,9 +2287,11 @@ class App extends React.Component<Props, State> {
       }
     }), () => {
       saveTopologyDisplayOptions(this.state.topologyDisplayOptions)
-      if (this.tc) this.tc.refreshDisplayFilters()
-      this.rebuildSuggestions()
-      this.setState({ suggestions: this.state.suggestions })
+      if (key === 'hideDownNodes') {
+        if (this.tc) this.tc.refreshDisplayFilters()
+        this.rebuildSuggestions()
+        this.setState({ suggestions: this.state.suggestions })
+      }
     })
   }
 
@@ -4235,6 +4240,13 @@ class App extends React.Component<Props, State> {
             aria-checked={connectionState === LinkTagState.EventBased ? 'mixed' : connectionState === LinkTagState.Visible}
             onChange={() => this.cycleConnectionDisplay()}>연결 표시</AntCheckbox>
         </Tooltip>
+        <div className="topology-canvas-pattern-control">
+          <span>캔버스 배경</span>
+          <AntSegmented<TopologyCanvasPattern> size="small" aria-label="캔버스 배경"
+            value={this.state.topologyDisplayOptions.canvasPattern || 'plain'}
+            options={[{ label: '순백색', value: 'plain' }, { label: '도트', value: 'dots' }]}
+            onChange={value => this.setTopologyDisplayOption('canvasPattern', value)} />
+        </div>
         {this.isKubernetesLayerActive() && <React.Fragment>
           <AntCheckbox checked={this.state.kubernetesObjectNodes}
             onChange={event => this.setState({ kubernetesObjectNodes: event.target.checked })}>간결한 객체 노드</AntCheckbox>
@@ -6376,6 +6388,7 @@ class App extends React.Component<Props, State> {
               vmNetworkMap={this.state.vmNetworkMap}
               moldNetworkFocusID={this.isKubernetesLayerActive() ? undefined : this.state.moldNetworkFocusID}
               infrastructureVMLayout={this.isKubernetesLayerActive() ? 'linear' : this.state.infrastructureVMLayout}
+              canvasPattern={this.state.topologyDisplayOptions.canvasPattern} topologyTheme={this.state.netdiveTheme}
               infrastructureNodeView={this.state.infrastructureObjectNodes ? 'objects' : 'cards'}
               kubernetesNodeView={this.state.kubernetesObjectNodes ? 'objects' : 'cards'}
               onInfrastructureVMLayoutResult={infrastructureVMLayoutResult => this.setState({ infrastructureVMLayoutResult })}
