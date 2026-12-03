@@ -45,14 +45,15 @@ describe('Viewport actions during asynchronous placement', () => {
         assert(writes.some(write => write[1] === 'aria-hidden' && write[2] === 'true'))
     })
     it('paints only the latest pan once per frame, skips scale-only work, and flushes the final pointer position', () => {
-        const frames = new Map<number, () => void>(); let id = 0, labels = 0, captions = 0
+        const frames = new Map<number, () => void>(); let id = 0, labels = 0, captions = 0, terminals = 0
         const transforms: string[] = []
         const graph = probe(['scheduleViewportPaint', 'flushViewportPaint'], { window: {
             requestAnimationFrame: (callback: () => void) => { frames.set(++id, callback); return id },
             cancelAnimationFrame: (key: number) => frames.delete(key)
         } })
-        graph.g = { attr: (_key: string, value: string) => transforms.push(value), classed: () => undefined }
+        graph.g = { attr: (_key: string, value: string) => transforms.push(value), classed: () => undefined, style: () => undefined }
         graph.showAllLevelLabels = () => labels++
+        graph.updateTopologyEdgeMarkers = () => terminals++
         graph.viewportCaptionScale = .2
         graph.updateTopologyHostCaptions = () => { captions++; graph.viewportCaptionScale = .15 }
         const point = (x: number, k = .2) => ({ x, y: 0, k, toString: () => `${x}:${k}` })
@@ -61,7 +62,7 @@ describe('Viewport actions during asynchronous placement', () => {
         const callback = frames.values().next().value!; frames.clear(); callback()
         assert.deepEqual(transforms, ['59:0.2']); assert.equal(labels, 1); assert.equal(captions, 0)
         graph.scheduleViewportPaint(point(100, .15)); graph.flushViewportPaint()
-        assert.equal(frames.size, 0); assert.equal(captions, 1)
+        assert.equal(frames.size, 0); assert.equal(captions, 1); assert.equal(terminals, 1)
         assert.deepEqual(transforms, ['59:0.2', '100:0.15'])
         graph.flushViewportPaint(); assert.equal(labels, 2)
     })
@@ -113,7 +114,7 @@ describe('Hover over two expanded 30-VM hosts', () => {
         })
         const scene = element()
         Object.assign(graph, { d3nodes: new Map(rendered.map(n => [n.data.id, n])),
-            g: { node: () => scene }, gNodes: selection(rendered), gHieraLinks: selection(edges),
+            g: { node: () => scene }, linkDisplayOpacity: () => 0, isLinkNodeSelected: () => false, gNodes: selection(rendered), gHieraLinks: selection(edges),
             gLinks: selection(edges.map(e => ({ source: { id: e.source.data.id }, target: { id: e.target.data.id } }))) })
         graph.overNode('2', true); graph.overNode('2', false); graph.overNode('3', true)
         assert.equal(frames.length, 1); assert.equal(writes, 0)
@@ -199,7 +200,7 @@ describe('Topology performance invariants', () => {
 
     it('holds live card paints through an ordinary pan and commits the latest scene once on release', () => {
         const timers: (() => void)[] = [], frames: (() => void)[] = []
-        const graph = probe(['refreshResourceCards', 'deferProblemViewportRender', 'finishProblemViewportMove'], {
+        const graph = probe(['refreshResourceCards', 'deferProblemViewportRender', 'finishProblemViewportMove', 'refreshLiveTopology'], {
             window: { setTimeout: (fn: () => void) => { timers.push(fn); return timers.length },
                 requestAnimationFrame: (fn: () => void) => { frames.push(fn); return frames.length } } })
         let paints = 0, commits = 0

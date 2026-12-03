@@ -1,15 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Network switch">
-  <rect x="9" y="21.5" width="46" height="21" rx="3" fill="none" stroke="#64748b" stroke-width="3"/>
-  <g fill="#64748b">
-    <rect x="17" y="29" width="4" height="6" rx="0.6"/>
-    <rect x="21.7" y="29" width="4" height="6" rx="0.6"/>
-    <rect x="26.4" y="29" width="4" height="6" rx="0.6"/>
-    <rect x="31.1" y="29" width="4" height="6" rx="0.6"/>
-    <rect x="35.8" y="29" width="4" height="6" rx="0.6"/>
-    <rect x="40.5" y="29" width="4" height="6" rx="0.6"/>
-    <rect x="45.2" y="29" width="4" height="6" rx="0.6"/>
-    <circle cx="13.5" cy="32" r="1.25"/>
-    <circle cx="50.7" cy="32" r="0.8"/>
-    <circle cx="52.8" cy="32" r="0.8"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Network switch">
+  <!-- Filled chassis and transparent ports match the host glyph's weight.
+       The chassis uses the full glyph width instead of internal SVG padding. -->
+  <path fill="#64748b" fill-rule="evenodd" d="
+    M3 4H29A3 3 0 0 1 32 7V25A3 3 0 0 1 29 28H3A3 3 0 0 1 0 25V7A3 3 0 0 1 3 4Z
+    M4 13H6V19H4Z M7 13H9V19H7Z M10 13H12V19H10Z M13 13H15V19H13Z
+    M16 13H18V19H16Z M19 13H21V19H19Z M22 13H24V19H22Z M25 13H27V19H25Z
+    M24 8H26V10H24Z M28 8H30V10H28Z
+  "/>
 </svg>

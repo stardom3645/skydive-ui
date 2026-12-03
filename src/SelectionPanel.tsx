@@ -27,6 +27,8 @@ import { TabPanel } from './Tabs'
 import { AppState, session } from './Store'
 import { selectionPanelClasses as classes } from './SelectionPanelClasses'
 import './SelectionPanel.css'
+import { TopologyStructureFocusView } from './TopologyStructureFocusView'
+import type { TopologyStructureFocusSource } from './TopologyStructureFocus'
 import ConfigReducer, { translate, WEIGHT_BRIDGES, WEIGHT_VIRT_BRIDGES } from './Config'
 import HostDetailPanel from './DataPanels/HostDetailPanel'
 import VMDetailPanel from './DataPanels/VMDetailPanel'
@@ -54,6 +56,7 @@ import { DetailPanelHeader } from './DataPanels/common'
 
 
 interface Props {
+  structureFocusSource?: TopologyStructureFocusSource
   selection: Array<Node | Link>
   revision: number
   session: session
@@ -96,6 +99,31 @@ interface State {
 class SelectionPanel extends React.Component<Props, State> {
 
   state: State
+  private content = React.createRef<HTMLDivElement>()
+  private scrollPositions = new Map<string, number>()
+
+  private activeObjectKey(props: Props, state: State) {
+    const object = props.selection[state.tab]
+    return object ? `${object.type}:${object.id}` : ''
+  }
+
+  getSnapshotBeforeUpdate(previousProps: Props, previousState: State) {
+    const before = this.activeObjectKey(previousProps, previousState)
+    const after = this.activeObjectKey(this.props, this.state)
+    if (before === after) return null
+    if (before && this.content.current) {
+      this.scrollPositions.delete(before)
+      this.scrollPositions.set(before, this.content.current.scrollTop)
+      if (this.scrollPositions.size > 50) this.scrollPositions.delete(this.scrollPositions.keys().next().value)
+    }
+    return after ? this.scrollPositions.get(after) || 0 : null
+  }
+
+  componentDidUpdate(_previousProps: Props, _previousState: State, scrollTop: number | null) {
+    // New objects start at their status. Returning to a previously inspected
+    // object restores that object's position, never another resource's scroll.
+    if (scrollTop !== null && this.content.current) this.content.current.scrollTop = scrollTop
+  }
 
   constructor(props) {
     super(props)
@@ -581,6 +609,8 @@ class SelectionPanel extends React.Component<Props, State> {
           {el.type === 'node' && this.renderNodeContext(el as Node)}
           {this.props.panelsContent && this.props.panelsContent(el)}
           <TabPanel key={"tabpanel-" + el.id} value={this.state.tab} index={i}>
+            {el.type === 'node' && this.props.structureFocusSource && i === this.state.tab &&
+              <TopologyStructureFocusView key={el.id} source={this.props.structureFocusSource} nodeID={el.id} revision={this.props.revision} />}
             {el.type === 'link'
               ? <LinkDetailPanel key={el.id} link={el as Link}
                   nodeAttrs={(node: Node) => this.props.config.nodeAttrs(node)}
@@ -706,7 +736,7 @@ class SelectionPanel extends React.Component<Props, State> {
           onChange={key => this.onTabChange({} as React.ChangeEvent<{}>, Number(key))}
           aria-label="Metadata"
           items={this.renderTabs(classes).filter(item => item !== null)} />
-        <div className={classes.rightPanelPaperContent}>
+        <div ref={this.content} className={classes.rightPanelPaperContent}>
           {this.renderTabPanels(classes)}
         </div>
       </div>

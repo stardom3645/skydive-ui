@@ -24,6 +24,21 @@ export interface TopologyGroupRegion {
 
 export interface TopologyRegionBand { left: number; right: number; top: number; bottom: number }
 
+export const topologyHostLanePath = ({ left, right, top, bottom }: TopologyRegionBand): string =>
+    `M${left},${top} V${bottom} M${right},${top} V${bottom}`
+
+/** Only the collected parent chain and registered group owner imply ownership. */
+export const topologyHostLaneOwner = (id: string,
+    lookup: (id: string) => Pick<TopologyRegionNode, 'type' | 'parentID'> | undefined): string | undefined => {
+    const visited = new Set<string>()
+    for (let current: string | undefined = id; current && !visited.has(current);) {
+        visited.add(current)
+        const resource = lookup(current)
+        if (resource?.type?.toLowerCase() === 'host') return current
+        current = resource?.parentID
+    }
+}
+
 // Prefer a stable identity tone; visible neighbors can require more contrast.
 const regionVariant = (id: string) => {
     let hash = 2166136261
@@ -309,7 +324,8 @@ export const topologyGroupRegions = (nodes: TopologyRegionNode[], hostRectangles
     const branches = topologyVisibleBranches(nodes, hostRectangles)
     const clips = regionClipPaths(branches)
     const regions = branches
-        .filter(branch => branch.nodes.length > 1 && branch.nodes.find(node => node.id === branch.id)!.expanded)
+        .filter(branch => branch.nodes.length > 1 && (branch.nodes.find(node => node.id === branch.id)!.expanded
+            || (hostRectangles && branch.nodes.some(node => node.id === branch.id && node.type === 'host'))))
         .sort((a, b) => a.nodes.find(node => node.id === a.id)!.x - b.nodes.find(node => node.id === b.id)!.x || a.id.localeCompare(b.id))
         .map(branch => {
             const rectangular = hostRectangles && ['host', 'cluster'].includes(branch.nodes.find(node => node.id === branch.id)!.type || '')

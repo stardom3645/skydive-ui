@@ -59,7 +59,7 @@ function probe() {
         window: { setTimeout: clock.set, clearTimeout: clock.clear,
             requestAnimationFrame: (fn: () => void) => clock.set(fn, 16), cancelAnimationFrame: clock.clear } }
     vm.createContext(context)
-    const names = ['cancelScheduledZoomFit', 'fitAfterBranchChange', 'captureGroupViewport', 'zoomFitAfterRender', 'relayoutInfrastructureVMs', 'onResize',
+    const names = ['usesObjectFieldLayout', 'usesCompactObjectNode', 'usesInfrastructureObjectNode', 'cancelScheduledZoomFit', 'fitAfterBranchChange', 'captureGroupViewport', 'zoomFitAfterRender', 'relayoutInfrastructureVMs', 'onResize', 'infrastructureLayoutViewSize',
         'scheduleViewportPaint', 'flushViewportPaint', 'renderTree', 'deferProblemViewportRender', 'scheduleLLDPExpiry', 'currentZoom', 'setZoomLevel', 'moveTo', 'zoomFit', 'renderedNodeBounds', 'applyZoomFit',
         'toggleGroupListNode', 'setGroupListNodes', 'syncGroupDisplaySize', 'nodeClicked', 'centerNode', 'expand', 'collapse', 'setFullGroupDisplay', 'expandAllNodes', 'collapseAllNodes', 'zoomFitFocusedNodes', 'fitBounds']
     const zoomHandlers = new Map<string, string>()
@@ -83,14 +83,14 @@ function probe() {
     const svg: any = { attr: () => svg, interrupt: () => { interrupts++; return svg }, transition: () => svg, duration: () => svg,
         node: () => ({ __zoom: current }), call: (fn: any, value: any) => { fn(svg, value); return svg } }
     Object.assign(graph, { props: { infrastructureVMLayout: 'compact' }, nodeTagActive: 'infrastructure',
-        svg, g: { classed: () => undefined, attr: () => undefined }, zoom: { transform: (_svg: any, value: any) => { current = value; transforms.push(value) } },
+        svg, g: { classed: () => undefined, attr: () => undefined, style: () => undefined }, zoom: { transform: (_svg: any, value: any) => { current = value; transforms.push(value) } },
         root: root.data.wrapped, nodes: new Map(), nodeGroup: new Map(), d3nodes: new Map([['root', root]]),
         topologyLayoutCardWidth: () => 320, topologyLayoutCardHeight: () => 180,
         viewSize: () => ({ width: 1000, height: 600 }), zoomFitPending: false, zoomFitTimeoutID: 0, zoomFitAnimationFrameID: 0 })
     for (const name of ['pruneGroupState', 'updateLayerCardLayouts', 'tree', 'separateTopologyLanes', 'compactVmLayerLayout',
         'compactHostSubtreeLayout', 'separateTopologyBranches', 'applyInfrastructureCompactLayout', 'layoutKubernetesNamespaces',
         'layoutSwitchPortsByConnection',
-        'renderLevels', 'renderHieraLinks', 'renderNodes', 'renderGroups', 'renderLinks',
+        'updateTopologyEdgeMarkers', 'renderLevels', 'renderHieraLinks', 'renderNodes', 'renderGroups', 'renderLinks',
         'refreshTopologyNodeFocus', 'applyTopologyNodeFocus', 'syncTopologyRelationEmphasis', 'syncResourceData',
         'showAllLevelLabels', 'hideNodeContextMenu', 'updateLevelLabelBackdrop', 'updateTopologyHostCaptions']) graph[name] = () => undefined
     graph.normalizeTree = () => root
@@ -101,6 +101,32 @@ function probe() {
 }
 
 describe('Topology automatic Fit lifecycle', () => {
+    it('keeps the layout viewport stable across detail docking and responds to real workspace resizing', () => {
+        const { graph, clock, context } = probe()
+        const workspace = { clientWidth: 1600 }
+        context.getComputedStyle = () => ({ maxWidth: '1920px', paddingLeft: '20px', paddingRight: '0px' })
+        const canvas = { clientHeight: 800, parentElement: { closest: () => workspace } }
+        graph.svgDiv = canvas
+        graph.syncDetailDockViewport = () => false
+        let layouts = 0
+        graph.relayoutInfrastructureVMs = () => { layouts++ }
+        graph.onResize({ width: 1580, height: 800 })
+        clock.advance(160)
+        assert.equal(layouts, 1)
+        graph.syncDetailDockViewport = () => true
+        for (const width of [1360, 1100, 1010, 1580]) {
+            graph.onResize({ width, height: 800 })
+            assert.equal(graph.infrastructureLayoutViewSize().width, 1580)
+        }
+        clock.advance(160)
+        assert.equal(layouts, 1)
+        workspace.clientWidth = 1700
+        graph.onResize({ width: 1160, height: 800 })
+        clock.advance(160)
+        assert.equal(layouts, 2)
+        assert.equal(graph.infrastructureLayoutViewSize().width, 1680)
+    })
+
     it('retains layer/sync Fit across a resize followed by Compact relayout', () => {
         const { graph, clock, fits } = probe()
         graph.zoomFitAfterRender()

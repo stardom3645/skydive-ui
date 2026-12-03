@@ -3,7 +3,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as ts from 'typescript'
 import * as vm from 'vm'
-import { topologyGroupRegions, TopologyGroupRegion } from '../src/TopologyGroupRegions'
+import { topologyGroupRegions, topologyHostLanePath, TopologyGroupRegion, TopologyRegionBand } from '../src/TopologyGroupRegions'
+import { topologyLaneBounds, topologyLaneSeparators } from '../src/TopologyLaneSpacing'
 import { topologyNodePresentation } from '../src/TopologyNodePresentation'
 
 describe('Namespace summary badge rendering', () => {
@@ -86,13 +87,30 @@ function rendererProbe() {
     const ast = ts.createSourceFile('Topology.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
     const component = ast.statements.find(n => ts.isClassDeclaration(n) && n.name!.text === 'Topology') as ts.ClassDeclaration
     const method = component.members.find(n => n.name?.getText(ast) === 'renderTopologyGroupRegions')!
-    const context: any = { topologyGroupRegions, WrapperType: { Hidden: 2, Group: 3 }, animDuration: 0, topologyGroupStackOffset: 28, topologyGroupFullyExpanded: () => true }
+    const context: any = { topologyGroupRegions, topologyHostLanePath, WrapperType: { Normal: 1, Hidden: 2, Group: 3 },
+        topologyGroupStackOffset: 28, topologyGroupFullyExpanded: () => false }
     vm.createContext(context)
     vm.runInContext(ts.transpile(`class Probe { ${method.getText(ast)} }; this.Probe = Probe`, { target: ts.ScriptTarget.ES2018 }), context)
     const probe = new context.Probe()
     let rendered: TopologyGroupRegion[] = []
+    let railPaths: string[] = []
+    let railBounds: TopologyRegionBand[] = []
+    const rails: any = {
+        data: (getBounds: (region: TopologyGroupRegion) => TopologyRegionBand[]) => {
+            railBounds = ([] as TopologyRegionBand[]).concat(...railRegions.map(getBounds))
+            return rails
+        },
+        enter: () => rails, insert: () => rails, merge: () => rails,
+        attr: (name: string, value: (bounds: TopologyRegionBand) => string) => {
+            if (name === 'd') railPaths = railBounds.map(value)
+            return rails
+        }
+    }
+    let railRegions: TopologyGroupRegion[] = []
     const join: any = {
         data: (regions: TopologyGroupRegion[]) => { rendered = regions; return join },
+        filter: (predicate: (region: TopologyGroupRegion) => boolean) => { railRegions = rendered.filter(predicate); return join },
+        selectAll: () => rails,
         select: () => join, exit: () => join, remove: () => join, enter: () => join,
         append: () => join, merge: () => join, attr: () => join, classed: () => join, style: () => join, text: () => join,
         transition: () => join, duration: () => join
@@ -104,6 +122,7 @@ function rendererProbe() {
     probe.updateTopologyHostCaptions = () => {}
     probe.renderKubernetesNamespaceRegions = () => {}
     probe.topologyLaneItem = () => ({ above: 41, below: 0 })
+    probe.motionDuration = () => 0
     const branch = (id: string, type: string, x = 0) => {
         const root = { data: { id, type: 1, wrapped: { data: { Type: type }, state: { expanded: true } } }, x, y: 0 }
         const child = { data: { id: id + '-child', type: 1, wrapped: { state: { expanded: true } } }, parent: root, x, y: 200 }
@@ -115,20 +134,22 @@ function rendererProbe() {
         probe.renderTopologyGroupRegions(() => 360, () => 92)
         return rendered
     }
-    return { branch, render }
+    return { branch, render, railPaths: () => railPaths }
 }
 
 describe('Shared topology presentation', () => {
     it('keeps the same packed bounds while refining only Infrastructure host frames and retaining switch surfaces', () => {
-        const { branch, render } = rendererProbe()
+        const { branch, render, railPaths } = rendererProbe()
         const nodes = [...branch('a', 'host'), ...branch('b', 'switch', 1000)]
         const before = JSON.stringify(nodes)
         const expected = render('infrastructure', nodes)
         assert.strictEqual(expected.length, 2)
         assert.equal((expected[0].path.match(/ C /g) || []).length, 4)
         assert.strictEqual(expected[0].clipPath, undefined)
+        assert.deepStrictEqual(railPaths(), [topologyHostLanePath(expected[0].bounds!)])
         const clusters = [...branch('a', 'cluster'), ...branch('b', 'switch', 1000)]
         const kube = render('kubernetes', clusters)
+        assert.deepStrictEqual(railPaths(), [])
         assert.deepStrictEqual(kube.map(r => [r.id, r.bounds, r.nodeIDs]), expected.map(r => [r.id, r.bounds, r.nodeIDs]))
         assert.notEqual(kube[0].path, expected[0].path)
         assert.equal(kube[1].path, expected[1].path)
@@ -137,12 +158,16 @@ describe('Shared topology presentation', () => {
     })
 
     it('replaces the previous layer surfaces and clears them when its visible roots collapse', () => {
-        const { branch, render } = rendererProbe()
+        const { branch, render, railPaths } = rendererProbe()
         assert.deepStrictEqual(render('kubernetes', branch('cluster', 'cluster')).map(region => region.id), ['cluster'])
         const host = branch('host', 'host')
+        host[1].data.type = 3
+        host[1].data.wrapped.state.expanded = false
         assert.deepStrictEqual(render('인프라스트럭처', host).map(region => region.id), ['host'])
+        assert.equal(railPaths().length, 1)
         host[0].data.wrapped.state.expanded = false
         assert.deepStrictEqual(render('인프라스트럭처', [host[0]]), [])
+        assert.deepStrictEqual(railPaths(), [])
         assert.deepStrictEqual(render('kubernetes', []), [])
     })
 })
@@ -159,5 +184,55 @@ describe('Search layer-switch animation lifecycle', () => {
         const selection: any = { filter: () => selection, empty: () => true }
         probe.gLevelLabels = { selectAll: () => selection }
         assert.doesNotThrow(() => probe.showLevelLabel({ weight: 7080, bb: { height: 400, y: 100 } }))
+    })
+})
+
+describe('Topology layer guide and spotlight geometry', () => {
+    it('uses the current visual rows even when a nested port appears above lower-numbered layers', () => {
+        const source = fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8')
+        const ast = ts.createSourceFile('Topology.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+        const component = ast.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
+        const names = ['renderLevels', 'updateLevelRects', 'levelRect']
+        const methods = component.members.filter(member => names.includes(member.name?.getText(ast) ?? ''))
+            .map(member => member.getText(ast)).join('\n')
+        const context: any = { topologyLaneBounds, topologyLaneSeparators, virtualRouterIconPath: '' }
+        vm.createContext(context)
+        vm.runInContext(ts.transpile(`class Probe { ${methods} }; this.Probe = Probe`, { target: ts.ScriptTarget.ES2018 }), context)
+        const graph = new context.Probe()
+        const selection: Record<string, () => unknown> = {}
+        for (const method of ['selectAll', 'select', 'remove', 'style', 'data', 'enter', 'exit', 'append',
+            'attr', 'text', 'merge', 'classed', 'each', 'interrupt', 'transition', 'duration', 'on']) {
+            selection[method] = () => selection
+        }
+        const systemVM = { weight: 7060, y: 680, height: 100, above: 0, below: 0 }
+        const labelRows: number[] = [], spotlightRows: number[] = []
+        const labelSelection = { ...selection, data: (rows: Array<{ weight: number; bb: { y: number } }>) => {
+            labelRows.push(rows.find(row => row.weight === 7060)!.bb.y)
+            return selection
+        } }
+        Object.assign(graph, {
+            invalidated: true,
+            svgDiv: { clientWidth: 1000 }, gLevels: selection,
+            gLevelLabels: { ...selection, selectAll: () => labelSelection },
+            sceneSizeX: () => [0, 200],
+            levelNodes: () => [{ weight: 5040, nodes: [{ ...systemVM, weight: 5040, y: 200 }] },
+                { weight: 7060, nodes: [systemVM] },
+                { weight: 7080, nodes: [{ ...systemVM, weight: 7080, y: 1460 }] },
+                { weight: 7090, nodes: [{ ...systemVM, weight: 7090, y: 440 }] }],
+            topologyLaneItem: (item: typeof systemVM) => item,
+            usesLevelSpotlight: () => true, usesSeamlessLayerGuide: () => false,
+            renderLayerSpotlight: () => spotlightRows.push(graph.levelRects.find((row: { weight: number }) => row.weight === 7060).bb.y),
+            updateLevelLabelBackdrop: () => undefined, updateLevelLabelActiveClass: () => undefined,
+            motionDuration: () => 0
+        })
+
+        graph.renderLevels()
+        graph.invalidated = false
+        systemVM.y += 520
+        graph.renderLevels()
+        assert.deepStrictEqual(labelRows, [606, 1126])
+        assert.deepStrictEqual(spotlightRows, labelRows)
+        const userVMRow = graph.levelRects.find((row: { weight: number }) => row.weight === 7080)
+        assert.equal(userVMRow.bb.height, 148)
     })
 })

@@ -108,6 +108,7 @@ describe('Switch port placement integration', () => {
         assert.equal(probe.relocatedSwitchPorts.size, 0)
         rendered.forEach((n, i) => assert.equal(n.x, f.slots[i].x))
         const renderTree = source.slice(source.indexOf('    renderTree() {'))
-        assert.ok(renderTree.indexOf('this.layoutSwitchPortsByConnection(root)') > renderTree.indexOf('this.applyInfrastructureCompactLayout(root)'))
+        assert.ok(renderTree.indexOf('this.layoutSwitchPortsByConnection(root)') < renderTree.indexOf('this.layoutObjectField(root)'))
+        assert.ok(renderTree.lastIndexOf('this.layoutSwitchPortsByConnection(root)') > renderTree.indexOf('this.applyInfrastructureCompactLayout(root)'))
     })
 })

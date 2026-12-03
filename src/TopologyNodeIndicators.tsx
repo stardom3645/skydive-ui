@@ -12,7 +12,7 @@ export const TopologyNodeStatusIndicator = ({ status }: { status: TopologyNodePr
     </TopologyCardTooltip>
 }
 
-export const TopologyNodeCountBadge = ({ count, description }: { count: number; description: string }) =>
+export const TopologyNodeCountBadge = ({ count, description, suffix = '' }: { count: number; description: string; suffix?: string }) =>
     <TopologyCardTooltip title={description}>
-        <span className="topology-node-count" aria-label={`직접 하위 자원 ${count}개`}>{count}</span>
+        <span className="topology-node-count" aria-label={`직접 하위 자원 ${count}개`}>{count}{suffix}</span>
     </TopologyCardTooltip>

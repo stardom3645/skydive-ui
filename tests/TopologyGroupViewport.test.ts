@@ -10,7 +10,7 @@ describe('Group expansion viewport continuity', () => {
         const source = fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8')
         const ast = ts.createSourceFile('Topology.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
         const component = ast.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
-        const names = ['captureGroupViewport', 'restoreGroupViewport', 'fitAfterBranchChange', 'expand', 'collapse', 'setFullGroupDisplay', 'relayoutInfrastructureVMs']
+        const names = ['usesObjectFieldLayout', 'captureGroupViewport', 'restoreGroupViewport', 'fitAfterBranchChange', 'expand', 'collapse', 'setFullGroupDisplay', 'relayoutInfrastructureVMs']
         const methods = component.members.filter(n => n.name && names.includes(n.name.getText(ast))).map(n => n.getText(ast)).join('\n')
         const identity = { translate(x: number, y: number) { return { scale(k: number) { return { x, y, k } } } } }
         const context: any = { groupViewportTranslation, zoomIdentity: identity, topologyLevelLabelSafeInset: 130,
@@ -66,7 +66,7 @@ describe('Group expansion viewport continuity', () => {
         const source = fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8')
         const ast = ts.createSourceFile('Topology.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
         const component = ast.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
-        const methods = component.members.filter(n => n.name && ['captureGroupViewport', 'restoreGroupViewport', 'fitAfterBranchChange'].includes(n.name.getText(ast))).map(n => n.getText(ast)).join('\n')
+        const methods = component.members.filter(n => n.name && ['usesObjectFieldLayout', 'captureGroupViewport', 'restoreGroupViewport', 'fitAfterBranchChange'].includes(n.name.getText(ast))).map(n => n.getText(ast)).join('\n')
         const identity = { translate(x: number, y: number) { return { x, y, scale(k: number) { return { x, y, k } } } } }
         const context: any = { groupViewportTranslation, zoomIdentity: identity, topologyLevelLabelSafeInset: 130,
             document: { querySelectorAll: () => [], getElementById: () => ({ querySelector: () => ({ getBoundingClientRect: () => ({ left: 625, top: 319, width: 100, height: 92 }) }) }) } }

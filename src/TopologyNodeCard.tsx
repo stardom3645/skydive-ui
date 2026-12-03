@@ -55,10 +55,14 @@ export const TopologyCardTooltip = ({ title, block = false, overflowOnly = false
     </Tooltip>
 }
 
-export const TopologyTypeIcon = ({ icon, iconClass, href }: { icon: string; iconClass?: string; href?: string }) =>
-    <span className="topology-object-icon" aria-hidden="true">
-        {href ? <img src={href} alt="" /> : <span className={`fa ${iconClass || ''}`}>{icon}</span>}
+export const TopologyTypeIcon = ({ icon, iconClass, href }: { icon: string; iconClass?: string; href?: string }) => {
+    const switchIcon = href && /(?:^|\/)network-switch\.svg(?:[?#]|$)/.test(href)
+    return <span className="topology-object-icon" aria-hidden="true">
+        {switchIcon ? <span className="topology-object-switch-glyph"
+            style={{ maskImage: `url("${href}")`, WebkitMaskImage: `url("${href}")` }} />
+            : href ? <img src={href} alt="" /> : <span className={`fa ${iconClass || ''}`}>{icon}</span>}
     </span>
+}
 
 export const TopologyVMIcons = ({ model, icon, iconClass, href }: { model: TopologyNodePresentation; icon: string; iconClass?: string; href?: string }) => {
     const os = model.operatingSystem

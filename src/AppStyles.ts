@@ -95,6 +95,7 @@ export const styles = (theme: Theme) => createStyles({
     '--topology-level-panel-shadow': '#8c8c8c',
     '--topology-level-label-stroke': '#e3e8ef',
     '--topology-level-label-text': '#4b5568',
+    '--topology-level-tick-ink': '#334155',
     '--topology-level-label-icon': '#8c8c8c',
     '--topology-level-label-title': '#737373',
     '--topology-level-label-active-title': '#0958d9',
@@ -397,9 +398,16 @@ export const styles = (theme: Theme) => createStyles({
     backgroundColor: 'transparent',
     color: 'var(--netdive-menu-text)',
     cursor: 'pointer',
+    '&.ant-btn': {
+      transition: 'background-color var(--netdive-motion-feedback) ease-out, color var(--netdive-motion-feedback) ease-out'
+    },
     '&.ant-btn:hover, &.ant-btn:focus': {
       backgroundColor: 'var(--netdive-menu-hover)',
       color: 'var(--netdive-menu-active-text)'
+    },
+    '&.ant-btn:active': {
+      transitionDuration: 'var(--netdive-motion-press)',
+      backgroundColor: 'var(--netdive-menu-active)'
     },
     '&:focus-visible': {
       outline: '2px solid var(--netdive-menu-active-text)',
@@ -3942,8 +3950,13 @@ export const styles = (theme: Theme) => createStyles({
     borderRadius: 10,
     backgroundColor: '#ffffff',
     boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+    transition: 'border-color var(--netdive-motion-feedback) ease-out, background-color var(--netdive-motion-feedback) ease-out',
     '&:hover': {
       borderColor: '#bfdbfe'
+    },
+    '&:active': {
+      backgroundColor: 'var(--netdive-action-btn-hover)',
+      transitionDuration: 'var(--netdive-motion-press)'
     },
     '@media (max-width: 1450px)': {
       width: 44,

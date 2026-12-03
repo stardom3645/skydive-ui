@@ -12,7 +12,7 @@ function initialSyncProbe() {
     const classes = ast.statements.filter(ts.isClassDeclaration)
     const graph = classes.find(node => node.name?.text === 'Topology')!
     const methods = ['defaultState', 'initTree', 'resetTree', 'unselectAllNodes',
-        'unselectAllLinks', 'hideLinks', 'syncTopologyRelationEmphasis']
+        'unselectAllLinks', 'hideLinks', 'syncTopologyRelationEmphasis', 'syncCollapsedGroupCounts', 'usesCollapsedGroupAggregation']
     const members = graph.members.filter(member => ts.isConstructorDeclaration(member)
         || (ts.isPropertyDeclaration(member) && member.initializer)
         || (member.name && methods.includes(member.name.getText(ast))))

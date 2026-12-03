@@ -6,7 +6,7 @@ import * as vm from 'vm'
 
 const source = ts.createSourceFile('Topology.tsx', readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const cls = source.statements.find(item => ts.isClassDeclaration(item) && item.name?.text === 'Topology') as ts.ClassDeclaration
-const names = ['deferProblemViewportRender', 'finishProblemViewportMove', 'renderTree']
+const names = ['deferProblemViewportRender', 'finishProblemViewportMove', 'refreshLiveTopology', 'finishBranchMotion', 'renderTree']
 const body = names.map(name => cls.members.find(member => member.name?.getText(source) === name)!.getText(source)).join('\n')
 const harness = () => {
     const frames = new Map<number, () => void>(); let id = 0
@@ -47,5 +47,28 @@ describe('Problem viewport render coalescing', () => {
         assert.equal(app.deferProblemViewportRender(), false)
         app.finishProblemViewportMove()
         assert.equal(frames.size, 0)
+    })
+
+    it('lets a host expansion finish before painting a refresh queued while the pointer was down', () => {
+        const { app, frames, flush } = harness()
+        let paints = 0
+        app.viewportGestureActive = true
+        app.refreshLiveTopology()
+        assert.equal(app.problemViewportRenderPending, true)
+        app.viewportGestureActive = false
+        app.finishProblemViewportMove()
+        assert.equal(frames.size, 1)
+
+        app.renderTree = () => { paints++ }
+        const stop = () => assert.fail('the deferred refresh must not interrupt the expansion')
+        app.stopBranchMotion = stop
+        flush()
+        assert.equal(app.stopBranchMotion, stop)
+        assert.equal(paints, 0)
+        assert.equal(app.branchRefreshPending, true)
+
+        app.finishBranchMotion()
+        assert.equal(paints, 1)
+        assert.equal(app.branchRefreshPending, false)
     })
 })

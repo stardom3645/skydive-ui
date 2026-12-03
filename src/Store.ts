@@ -21,6 +21,7 @@ import { Node, Link } from './Topology'
 
 export const SELECT_ELEMENT = 'SELECT_ELEMENT'
 export const UNSELECT_ELEMENT = 'UNSELECT_ELEMENT'
+const RESTORE_SELECTION = 'RESTORE_SELECTION'
 export const BUMP_REVISION = 'BUMP_REVISION'
 export const OPEN_SESSION = 'OPEN_SESSION'
 export const CLOSE_SESSION = 'CLOSE_SESSION'
@@ -33,6 +34,11 @@ interface selectElementAction {
 interface unselectElementAction {
     type: typeof UNSELECT_ELEMENT
     payload: Node | Link
+}
+
+interface restoreSelectionAction {
+    type: typeof RESTORE_SELECTION
+    payload: Array<Node | Link>
 }
 
 interface bumpRevisionAction {
@@ -72,6 +78,10 @@ export function unselectElement(node: Node | Link): unselectElementAction {
     }
 }
 
+export function restoreSelection(selection: Array<Node | Link>): restoreSelectionAction {
+    return { type: RESTORE_SELECTION, payload: selection }
+}
+
 export function bumpRevision(id: string): bumpRevisionAction {
     return {
         type: BUMP_REVISION,
@@ -99,7 +109,7 @@ export function closeSession(): closeSessionAction {
     }
 }
 
-export type ActionTypes = selectElementAction | unselectElementAction | bumpRevisionAction | openSessionAction | closeSessionAction
+export type ActionTypes = selectElementAction | unselectElementAction | restoreSelectionAction | bumpRevisionAction | openSessionAction | closeSessionAction
 
 const emptySession = {
     endpoint: `${window.location.protocol}//${window.location.hostname}:${window.location.port}`,
@@ -142,6 +152,8 @@ function appReducer(state = initialState, action: ActionTypes) {
                 ...state,
                 selection: selection
             }
+        case RESTORE_SELECTION:
+            return { ...state, selection: action.payload }
         case BUMP_REVISION:
             if (state.selection.some(el => el.id === action.payload)) {
                 return {

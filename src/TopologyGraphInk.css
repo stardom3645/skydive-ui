@@ -1,0 +1,297 @@
+/* Five independent visual roles. These rules never enable a hidden edge or
+ * change its geometry, relation type, direction or collected measurements. */
+.netdive-topology-canvas .topology-scene .topology-object-enclosure,
+.netdive-topology-canvas .topology-scene .topology-object-enclosure:is(.is-selected, .is-hovered),
+.netdive-topology-canvas[data-topology-theme] .topology-group-region .topology-group-region__shade,
+.netdive-topology-canvas[data-topology-theme] .topology-namespace-region__shade {
+    fill: var(--topology-object-surface, #fff);
+    fill-opacity: .6;
+    stroke: var(--topology-boundary-color, var(--topology-object-border));
+    stroke-width: var(--topology-boundary-width);
+    stroke-dasharray: none;
+    vector-effect: non-scaling-stroke;
+    marker-start: none; marker-end: none; pointer-events: none;
+}
+/* Host frames describe physical ownership; group enclosures describe the
+ * currently expanded membership. Their tokens and weights are independent. */
+.netdive-topology-canvas[data-topology-theme] .topology-group-region[data-shape="host-rectangle"] .topology-group-region__shade {
+    stroke: var(--topology-host-boundary-color, var(--topology-group-guide-color));
+    stroke-width: var(--topology-host-boundary-width);
+    stroke-dasharray: var(--topology-host-boundary-dash);
+    fill-opacity: .25;
+}
+.netdive-topology-canvas[data-topology-theme] .topology-host-lane {
+    --topology-host-lane-idle: #b8c5d3;
+    --topology-host-lane-hover: #a0b0c2;
+    --topology-host-lane-member: #8d9fb4;
+    --topology-host-lane-selected: #71859c;
+}
+.netdive-topology-canvas[data-topology-theme="dark"] .topology-host-lane {
+    --topology-host-lane-idle: #4f5b6b;
+    --topology-host-lane-hover: #61748a;
+    --topology-host-lane-member: #8193a7;
+    --topology-host-lane-selected: #a6b5c8;
+}
+.netdive-topology-canvas[data-topology-theme] .topology-group-region.topology-host-lane .topology-group-region__shade {
+    fill: var(--topology-host-lane-selected);
+    fill-opacity: 0;
+    stroke: none;
+    filter: none;
+    transition: fill-opacity var(--netdive-motion-group-focus) var(--netdive-motion-out);
+}
+.topology-host-lane__rails {
+    fill: none;
+    stroke: var(--topology-host-lane-idle);
+    stroke-width: 1px;
+    stroke-opacity: .92;
+    stroke-dasharray: 8px 6px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+    transition: stroke var(--netdive-motion-feedback) var(--netdive-motion-out);
+}
+.is-host-hovered .topology-host-lane__rails { stroke: var(--topology-host-lane-hover); }
+.is-host-member-selected .topology-host-lane__rails {
+    stroke: var(--topology-host-lane-member);
+    stroke-width: 1.15px;
+    stroke-opacity: 1;
+    transition-duration: var(--netdive-motion-group-focus);
+}
+.is-host-selected .topology-host-lane__rails {
+    stroke: var(--topology-host-lane-selected);
+    stroke-width: 1.3px;
+    stroke-opacity: 1;
+    transition-duration: var(--netdive-motion-group-focus);
+}
+.netdive-topology-canvas[data-topology-theme] .topology-group-region.topology-host-lane.is-host-member-selected .topology-group-region__shade {
+    fill-opacity: .02;
+}
+.netdive-topology-canvas[data-topology-theme] .topology-group-region.topology-host-lane.is-host-selected .topology-group-region__shade {
+    fill-opacity: .025;
+}
+.topology-host-caption[data-placement="ownership"] .topology-host-caption__name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: transparent;
+    padding-inline: 0;
+}
+.netdive-topology-canvas .topology-scene .topology-object-enclosure[data-depth]:not([data-depth="0"]) {
+    stroke: var(--topology-boundary-inner-color, var(--topology-object-border));
+    stroke-width: var(--topology-boundary-inner-width);
+}
+.netdive-topology-canvas .topology-scene .topology-object-enclosure.is-hovered:not(.is-selected) {
+    stroke: var(--topology-boundary-color); stroke-width: 1.3px;
+}
+.netdive-topology-canvas .topology-scene .topology-object-enclosure.is-direct-related:not(.is-selected) {
+    stroke: var(--topology-direct-related); stroke-width: var(--topology-boundary-related-width);
+}
+.netdive-topology-canvas .topology-scene .topology-object-enclosure.is-selected {
+    stroke: var(--topology-group-selected, var(--topology-object-selected-border)); stroke-width: var(--topology-boundary-selected-width);
+}
+.netdive-topology-canvas .topology-scene.is-infrastructure-scene:not(.is-relationship-explorer) .topology-object-enclosure {
+    transition: stroke var(--netdive-motion-group-focus) var(--netdive-motion-out);
+}
+.netdive-topology-canvas .topology-scene[data-topology-group-design] .topology-object-enclosure {
+    fill: color-mix(in srgb, var(--topology-object-surface) 96%, var(--topology-object-text));
+    fill-opacity: 1;
+}
+.netdive-topology-canvas .topology-scene[data-topology-group-design] .topology-object-enclosure:not(.is-selected, .is-direct-related) {
+    stroke: color-mix(in srgb, var(--topology-object-surface) 65%, var(--topology-object-text));
+}
+.netdive-topology-canvas .topology-scene[data-topology-group-design] .topology-object-enclosure.is-hovered:not(.is-selected, .is-direct-related) {
+    stroke: color-mix(in srgb, var(--topology-object-surface) 47%, var(--topology-object-text));
+}
+.netdive-topology-canvas .node-field-open .topology-object-node.is-group {
+    /* The thin enclosure owns the boundary. A foreground divider across the
+     * entire header competes with (and used to obscure) crossing relations. */
+    border: 0;
+    border-radius: 0;
+}
+
+/* Sparse short dashes are layer guidance; boundaries remain continuous. */
+.netdive-topology-canvas[data-topology-theme] .topology-scene .infrastructure-level-separator {
+    stroke: var(--topology-guide-color, var(--topology-layer-guide-color));
+    stroke-width: var(--topology-guide-width);
+    stroke-dasharray: var(--topology-guide-dash);
+    stroke-opacity: 1;
+    vector-effect: non-scaling-stroke;
+    marker-start: none; marker-end: none; pointer-events: none;
+}
+
+/* A continuous path and terminal rings identify a real relation. A dashed
+ * membership/owner path describes composition, never measured packet flow. */
+.netdive-topology-canvas .topology-scene .links .link {
+    stroke: var(--topology-edge-color, var(--topology-links));
+    stroke-width: var(--topology-edge-width);
+    stroke-opacity: 1;
+    stroke-dasharray: none;
+    stroke-linecap: round; stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    marker-start: url(#topology-edge-port); marker-end: url(#topology-edge-port);
+}
+.netdive-topology-canvas .topology-scene .links .link:is(.topology-edge--membership, .topology-edge--placement, .topology-edge--owner, .topology-edge--scheduling) {
+    stroke-dasharray: var(--topology-membership-dash);
+}
+.netdive-topology-canvas .topology-scene .links .link.manual-port-mapping { stroke-dasharray: 8 4; }
+.netdive-topology-canvas .topology-scene .links .link.directed {
+    marker-start: url(#topology-edge-port); marker-end: url(#topology-edge-arrow);
+}
+.netdive-topology-canvas .topology-scene .links .link.directed-inv {
+    marker-start: url(#topology-edge-arrow); marker-end: url(#topology-edge-port);
+}
+
+/* The separation stroke sits behind the real path, above region outlines.
+ * It opens a small white crossing instead of a broad gray traffic-looking band. */
+.netdive-topology-canvas .topology-scene .link-overlays .link-overlay {
+    stroke: var(--topology-bg, #fff);
+    stroke-width: var(--topology-edge-separation-width);
+    stroke-opacity: 1;
+    stroke-linecap: round; stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    marker-start: none; marker-end: none;
+}
+.netdive-topology-canvas svg.has-infrastructure-relation-accent {
+    --topology-relation-accent: var(--topology-infrastructure-relation-accent);
+    --topology-direct-related: var(--topology-infrastructure-relation-accent);
+}
+.netdive-topology-canvas .topology-scene .links .link:is(.is-connection-selected, .relationship-edge-selected) {
+    stroke: var(--topology-relation-accent, var(--topology-edge-selected, var(--topology-object-selected-border)));
+    stroke-width: var(--topology-edge-selected-width);
+    stroke-opacity: 1;
+    marker-start: url(#topology-edge-port-selected); marker-end: url(#topology-edge-port-selected);
+}
+.netdive-topology-canvas .topology-scene .links .link:is(.is-connection-selected, .relationship-edge-selected).directed {
+    marker-start: url(#topology-edge-port-selected); marker-end: url(#topology-edge-arrow-selected);
+}
+.netdive-topology-canvas .topology-scene .links .link:is(.is-connection-selected, .relationship-edge-selected).directed-inv {
+    marker-start: url(#topology-edge-arrow-selected); marker-end: url(#topology-edge-port-selected);
+}
+.topology-edge-port { fill: var(--topology-bg, #fff); stroke: var(--topology-edge-color, var(--topology-links)); }
+.topology-edge-port-selected { fill: var(--topology-bg, #fff); stroke: var(--topology-relation-accent, var(--topology-edge-selected, var(--topology-object-selected-border))); }
+.topology-edge-arrow { fill: var(--topology-edge-color, var(--topology-links)); }
+.topology-edge-arrow-selected { fill: var(--topology-relation-accent, var(--topology-edge-selected, var(--topology-object-selected-border))); }
+
+/* A selected hub is context, not an explicit selection of every incident edge.
+ * Shared corridors retain all paths, while direct edge focus stays prominent. */
+.netdive-topology-canvas .topology-scene.has-dense-relations .links .link:not(.is-edge-focused, .is-connection-selected, .relationship-edge-selected, .topology-focus-hit) {
+    stroke: var(--topology-edge-color); stroke-width: 1px; stroke-opacity: .35;
+    marker-start: url(#topology-edge-port); marker-end: url(#topology-edge-port);
+}
+.netdive-topology-canvas .topology-scene.has-dense-relations .links .link.directed:not(.is-edge-focused, .is-connection-selected, .relationship-edge-selected, .topology-focus-hit) { marker-end: url(#topology-edge-arrow); }
+.netdive-topology-canvas .topology-scene.has-dense-relations .links .link.directed-inv:not(.is-edge-focused, .is-connection-selected, .relationship-edge-selected, .topology-focus-hit) { marker-start: url(#topology-edge-arrow); }
+.netdive-topology-canvas .topology-scene .links .link.is-edge-focused {
+    stroke: var(--topology-relation-accent, var(--topology-edge-selected)); stroke-width: var(--topology-edge-selected-width); stroke-opacity: 1;
+    marker-start: url(#topology-edge-port-selected); marker-end: url(#topology-edge-port-selected);
+}
+.netdive-topology-canvas .topology-scene .links .link.is-edge-focused.directed { marker-end: url(#topology-edge-arrow-selected); }
+.netdive-topology-canvas .topology-scene .links .link.is-edge-focused.directed-inv { marker-start: url(#topology-edge-arrow-selected); }
+.topology-scene .link-wrap[data-edge-trace] {
+    stroke-width: 9px;
+    vector-effect: non-scaling-stroke;
+    cursor: pointer;
+}
+.topology-scene.is-infrastructure-scene .link-wraps .link-wrap:not(:focus-visible) {
+    stroke-width: 12px;
+    vector-effect: non-scaling-stroke;
+    cursor: pointer;
+}
+.netdive-topology-canvas .topology-scene.is-infrastructure-scene .links
+    .link.is-edge-pointer-hovered:not(.is-edge-focused, .is-connection-selected) {
+    stroke: var(--topology-relation-accent, var(--topology-edge-selected));
+    stroke-opacity: 1;
+}
+.topology-scene.has-edge-trace .links .link[data-edge-trace]:not(.is-edge-traced, [aria-hidden="true"]) {
+    opacity: .23 !important;
+}
+.topology-scene.has-edge-trace .link-overlays .link-overlay[data-edge-trace]:not(.is-edge-traced) {
+    opacity: 0 !important;
+}
+.netdive-topology-canvas .topology-scene .links .link[data-expanded-bundle] {
+    stroke-linecap: round;
+}
+.netdive-topology-canvas .topology-scene .links .link[data-expanded-bundle].is-edge-traced {
+    stroke-opacity: 1;
+}
+.topology-scene .link-wrap[data-edge-trace][data-expanded-bundle] {
+    /* Keep the existing visible stroke on keyboard focus. */
+    outline: none;
+}
+.netdive-topology-canvas .topology-scene.is-infrastructure-scene:not(.is-relationship-explorer)
+    .links .link.is-connection-selected {
+    stroke-width: calc(var(--topology-edge-selected-width) + .2px);
+}
+/* Hierarchy is orientation context. Collected relationships carry the emphasis. */
+.netdive-topology-canvas .topology-scene .hiera-links .hiera-link {
+    stroke-width: .8px; stroke-opacity: .12; vector-effect: non-scaling-stroke;
+}
+.netdive-topology-canvas .topology-scene .hiera-links .hiera-link.is-related { stroke-opacity: .4; }
+.netdive-topology-canvas .topology-scene .link-label-summary text {
+    font-size: max(24px, calc(11px / max(.33, var(--topology-field-scale, 1))));
+}
+.netdive-topology-canvas .level-label-panel-surface { fill: var(--topology-object-surface); stroke: var(--topology-object-border); filter: none; }
+.netdive-topology-canvas .level-label .level-label-icon,
+.netdive-topology-canvas .level-label .level-label-badge { fill: var(--topology-object-muted); }
+.netdive-topology-canvas .level-label .level-label-switch-icon__body { stroke: var(--topology-object-muted); }
+.netdive-topology-canvas .level-label .level-label-switch-icon__detail,
+.netdive-topology-canvas .level-label .level-label-router-icon { fill: var(--topology-object-muted); }
+.netdive-topology-canvas .level-label.level-label-active .level-label-icon,
+.netdive-topology-canvas .level-label.level-label-active .level-label-badge { fill: var(--topology-object-selected-border); }
+.netdive-topology-canvas .level-label.level-label-active .level-label-switch-icon__body { stroke: var(--topology-object-selected-border); }
+.netdive-topology-canvas .level-label.level-label-active .level-label-switch-icon__detail,
+.netdive-topology-canvas .level-label.level-label-active .level-label-router-icon { fill: var(--topology-object-selected-border); }
+.netdive-topology-canvas .node-field-open.node-selected .topology-object-node__type { color: var(--topology-object-selected-border); }
+.netdive-topology-canvas .node-field-open.is-direct-related:not(.node-selected) :is(.topology-object-node__type, .topology-object-node__name) {
+    color: var(--topology-direct-related);
+}
+
+/* The header reservation is shared with TopologyFieldLayout, rather than
+ * projecting a label into another frame's content. Host captions are unchanged. */
+.topology-host-caption[data-placement="internal"] .topology-host-caption__name {
+    width: 100%; max-width: 100%; padding: 3px 0;
+    overflow: hidden; text-overflow: ellipsis; border-radius: 0;
+    color: var(--topology-object-text); background: var(--topology-object-surface);
+}
+.topology-region-header-rule {
+    stroke: var(--topology-boundary-color); stroke-width: .65px;
+    vector-effect: non-scaling-stroke;
+}
+/* Development-only horizontal hierarchy uses the same quiet guide ink. */
+.topology-horizontal-layer__guide {
+    stroke: var(--topology-layer-guide, #ededed); stroke-width: .5px;
+    vector-effect: non-scaling-stroke; fill: none;
+}
+.topology-horizontal-layer__title { fill: var(--topology-object-muted, #666); font-weight: 500; }
+.topology-horizontal-layer.is-selected .topology-horizontal-layer__title { fill: var(--topology-object-selected-border, #1677ff); }
+
+/* Enclosures sit behind the link layer. Host ownership frames have their own ink. */
+.netdive-topology-canvas .topology-scene[data-topology-astra-framed-icons] path.topology-object-enclosure[data-depth] {
+    fill: var(--topology-astra-group-surface);
+    fill-opacity: .82;
+    stroke: var(--topology-astra-group-rim);
+    stroke-width: 2px;
+}
+.netdive-topology-canvas .topology-scene[data-topology-astra-framed-icons] path.topology-object-enclosure:is(.is-hovered, .is-direct-related) {
+    stroke: var(--topology-edge-selected);
+}
+.netdive-topology-canvas .topology-scene[data-topology-astra-framed-icons] path.topology-object-enclosure.is-direct-related {
+    stroke: var(--topology-relation-accent, var(--topology-edge-selected));
+}
+.netdive-topology-canvas .topology-scene[data-topology-astra-framed-icons] path.topology-object-enclosure.is-selected {
+    stroke: var(--topology-framed-blue);
+    stroke-width: 2.5px;
+}
+.netdive-topology-canvas .topology-scene.is-infrastructure-scene
+    path.topology-object-enclosure[data-depth] {
+    fill: var(--topology-infrastructure-group-surface);
+    fill-opacity: 1;
+}
+.netdive-topology-canvas .topology-scene.is-infrastructure-scene
+    path.topology-object-enclosure[data-depth]:not(.is-selected) {
+    stroke: var(--topology-infrastructure-group-border);
+}
+.netdive-topology-canvas .topology-scene.is-infrastructure-scene
+    path.topology-object-enclosure[data-depth]:is(.is-direct-related, .is-inspected-relation-endpoint, .is-edge-trace-endpoint):not(.is-selected) {
+    fill: var(--topology-infrastructure-group-related-surface);
+    stroke: var(--topology-infrastructure-group-related-border);
+}

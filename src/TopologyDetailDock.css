@@ -1,0 +1,114 @@
+.netdive-topology-workspace {
+    position: relative;
+    --netdive-detail-dock-width: 480px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 0px;
+}
+
+.netdive-topology-workspace__scene { position: relative; min-width: 0; }
+
+.netdive-topology-workspace__scene .netdive-topology-floating-panel {
+    position: absolute;
+    top: 16px;
+}
+
+.netdive-topology-workspace[data-detail-state="timeline"] > [data-netdive-object-panel] { top: 1px; }
+
+.netdive-topology-workspace:not([data-detail-state="timeline"]) > [data-netdive-object-panel] {
+    top: 0;
+    width: min(100%, var(--netdive-detail-dock-width));
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.netdive-topology-workspace[data-detail-state="open"] > [data-netdive-object-panel] {
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.netdive-topology-workspace__detail-resizer {
+    display: none;
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+    width: 16px;
+    z-index: 1;
+    cursor: col-resize;
+    touch-action: pan-y;
+}
+
+.netdive-topology-workspace[data-detail-state="open"] .netdive-topology-workspace__detail-resizer { display: block; }
+
+.netdive-topology-workspace__detail-resizer::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 3px;
+    height: 32px;
+    transform: translateY(-50%);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--netdive-detail-muted) 72%, var(--netdive-detail-bg));
+    pointer-events: none;
+}
+
+.netdive-topology-workspace__detail-resizer:is(:hover, :focus-visible)::before,
+.netdive-topology-workspace[data-detail-resizing] .netdive-topology-workspace__detail-resizer::before {
+    background: var(--topology-object-selected-border);
+}
+
+.netdive-topology-workspace__detail-resizer:focus-visible { outline: none; }
+.netdive-topology-workspace__detail-resizer:focus-visible::before {
+    outline: 1px solid var(--topology-object-selected-border);
+    outline-offset: 2px;
+}
+
+.netdive-topology-workspace[data-detail-resizing] { cursor: col-resize; user-select: none; }
+
+@media (pointer: coarse) {
+    .netdive-topology-workspace__detail-resizer { top: calc(50% - 22px); bottom: auto; width: 44px; height: 44px; }
+}
+
+.netdive-topology-workspace:not([data-detail-state="timeline"]) > [data-netdive-object-panel] > .MuiPaper-root {
+    width: calc(100% - 16px);
+    height: calc(100% - 16px);
+    margin: 8px;
+    transition: none;
+}
+
+@media (max-width: 600px) {
+    .netdive-topology-workspace:not([data-detail-state="timeline"]) > [data-netdive-object-panel] { width: 100%; }
+    .netdive-topology-workspace[data-detail-state="open"] .netdive-topology-workspace__detail-resizer { display: none; }
+}
+
+@media (min-width: 1050px) {
+    .netdive-topology-workspace {
+        transition: grid-template-columns var(--netdive-motion-detail-close) var(--netdive-motion-out);
+    }
+
+    .netdive-topology-workspace[data-detail-state="open"] {
+        grid-template-columns: minmax(0, 1fr) var(--netdive-detail-dock-width);
+        transition-duration: var(--netdive-motion-detail-open);
+    }
+
+    .netdive-topology-workspace[data-detail-resizing],
+    .netdive-topology-workspace[data-detail-state="open"]:has(.netdive-topology-workspace__detail-resizer:focus-visible) { transition: none; }
+
+    .netdive-topology-workspace:not([data-detail-state="timeline"]) > [data-netdive-object-panel] {
+        position: relative;
+        width: 100%;
+        min-width: 0;
+        transition: visibility 0s linear var(--netdive-motion-detail-close);
+    }
+
+    .netdive-topology-workspace[data-detail-state="open"] > [data-netdive-object-panel] { transition-delay: 0s; }
+
+    .netdive-topology-workspace:not([data-detail-state="timeline"]) > [data-netdive-object-panel] > .MuiPaper-root {
+        width: calc(var(--netdive-detail-dock-width) - 16px);
+        visibility: inherit;
+        border: 1px solid var(--netdive-detail-border);
+        box-shadow: var(--netdive-detail-shadow);
+    }
+}

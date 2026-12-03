@@ -1,3 +1,4 @@
+import { topologyJSONRequest } from './api/topologyJSONRequest'
 import type { Node } from './Topology'
 import { topologyServiceVMRole } from './TopologyServiceVM'
 import { createKubernetesNodeVMMatcher, KubernetesNodeVMMatch } from './KubernetesNodeVMIdentity'
@@ -19,7 +20,7 @@ export class TopologyResourceData {
     private disposed = false
     private token?: string
     constructor(private notify: () => void,
-        private fetcher: typeof fetch = (...args) => fetch(...args), private now = Date.now) {}
+        private fetcher: typeof topologyJSONRequest = topologyJSONRequest, private now = Date.now) {}
 
     sync(requests: TopologyResourceRequest[], token?: string) {
         if (this.disposed) return

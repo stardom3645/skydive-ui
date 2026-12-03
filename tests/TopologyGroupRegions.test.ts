@@ -1,6 +1,6 @@
 import * as assert from 'assert'
 import { topologyBranchOffsets } from '../src/TopologyBranchSpacing'
-import { topologyGroupRegions, topologyGroupRegionPath, topologyGroupRegionEnvelope, topologyHostRegionBounds, topologyHostRegionBands, TopologyRegionNode } from '../src/TopologyGroupRegions'
+import { topologyGroupRegions, topologyGroupRegionPath, topologyGroupRegionEnvelope, topologyHostRegionBounds, topologyHostRegionBands, topologyHostLanePath, topologyHostLaneOwner, TopologyRegionNode } from '../src/TopologyGroupRegions'
 
 const node = (id: string, parentID?: string, overrides: Partial<TopologyRegionNode> = {}): TopologyRegionNode => ({
     id, parentID, visible: true, expanded: true, x: 0, y: 0, width: 280, height: 92, ...overrides
@@ -34,6 +34,23 @@ const pathContains = (path: string, x: number, y: number) => {
 }
 
 describe('Topology subtree background regions', () => {
+    it('paints one open vertical rail at each exact host envelope edge', () => {
+        const bounds = { left: -80, right: 800, top: 40, bottom: 2440 }
+        assert.strictEqual(topologyHostLanePath(bounds), 'M-80,40 V2440 M800,40 V2440')
+    })
+
+    it('resolves group owners and nested physical ancestry without assigning unowned resources to a host', () => {
+        const resources = new Map([
+            ['a', { type: 'host' }], ['b', { type: 'host' }], ['switch', { type: 'switch' }],
+            ['vm', { type: 'libvirt', parentID: 'a' }], ['nic', { type: 'device', parentID: 'vm' }],
+            ['vm-group', { parentID: 'a' }], ['ports', { parentID: 'switch' }],
+            ['vlan-group', { parentID: 'b' }], ['cycle-a', { parentID: 'cycle-b' }], ['cycle-b', { parentID: 'cycle-a' }]
+        ])
+        const owner = (id: string) => topologyHostLaneOwner(id, resource => resources.get(resource))
+        assert.deepStrictEqual(['a', 'vm', 'nic', 'vm-group', 'vlan-group', 'ports', 'unknown', 'cycle-a'].map(owner),
+            ['a', 'a', 'a', 'a', 'b', undefined, undefined, undefined])
+    })
+
     it('keeps visible top-level branches separate through invisible layout spacers', () => {
         const result = topologyGroupRegions([
             node('root', undefined, { visible: false }),

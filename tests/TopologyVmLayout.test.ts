@@ -21,10 +21,10 @@ const TOPOLOGY_STATUS_BADGE_RADIUS = Number(fs.readFileSync(path.resolve(__dirna
 const file = fs.readFileSync(path.resolve(__dirname, '../src/Topology.tsx'), 'utf8')
 const ast = ts.createSourceFile('Topology.tsx', file, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const component = ast.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'Topology') as ts.ClassDeclaration
-const names = ['compactVmLayerKind', 'compactVmLayerLayout', 'shiftHierarchySubtreeX', 'topologyLayoutCardWidth',
+const names = ['usesObjectFieldLayout', 'compactVmLayerKind', 'compactVmLayerLayout', 'shiftHierarchySubtreeX', 'topologyLayoutCardWidth',
     'topologyLayoutCardHeight', 'topologyRenderedCardHeight', 'topologyCardNetworkSummary', 'compactHostSubtreeLayout', 'isHostSubtreeRoot', 'visibleHostSubtreeNodes',
     'horizontalNodeBounds', 'separateTopologyBranches', 'topologyLaneItem', 'separateTopologyLanes', 'applyInfrastructureCompactLayout', 'topologyEdgeBounds',
-    'infrastructureSceneLayoutKey', 'renderTree', 'relayoutInfrastructureVMs', 'infrastructureInitialPlanCache']
+    'infrastructureSceneLayoutKey', 'infrastructureLayoutViewSize', 'renderTree', 'relayoutInfrastructureVMs', 'infrastructureInitialPlanCache']
 const methods = component.members.filter(n => n.name && names.includes(n.name.getText(ast))).map(n => n.getText(ast)).join('\n')
 const stackOffset = ast.statements.filter(ts.isVariableStatement).find(statement =>
     statement.declarationList.declarations.some(declaration => declaration.name.getText(ast) === 'topologyGroupStackOffset'))!.getText(ast)
@@ -40,6 +40,7 @@ vm.runInContext(ts.transpile(`${stackOffset}\nclass Probe { ${methods} }; this.P
 
 // Display labels are supplied by the surrounding app; exercise layout independently.
 context.Probe.prototype.usesCompactObjectNode = () => false
+context.Probe.prototype.currentZoom = function () { return this.svg?.node()?.__zoom?.k || .55 }
 context.Probe.prototype.topologyNodeDisplayName = (node: any) => node.data.wrapped.data.Name || node.data.id
 
 const wrapper = (id: string, weight: number, type = 1, children: any[] = []): any => ({
@@ -71,11 +72,11 @@ describe('Infrastructure scene stability during live refresh', () => {
         probe.tree = (root: any) => { layouts++; tree(root) }
         probe.deferProblemViewportRender = () => false
         for (const name of ['scheduleLLDPExpiry', 'pruneGroupState', 'updateLayerCardLayouts', 'layoutKubernetesNamespaces',
-            'renderLevels', 'renderHieraLinks', 'renderGroups', 'renderLinks', 'refreshTopologyNodeFocus',
+            'updateTopologyEdgeMarkers', 'renderLevels', 'renderHieraLinks', 'renderGroups', 'renderLinks', 'refreshTopologyNodeFocus',
             'applyTopologyNodeFocus', 'syncTopologyRelationEmphasis', 'syncResourceData', 'cancelScheduledZoomFit', 'captureGroupViewport']) probe[name] = () => undefined
         probe.renderNodes = () => paints++
         probe.layoutSwitchPortsByConnection = () => portSorts++
-        probe.g = { classed: () => undefined }
+        probe.g = { style: () => undefined, classed: () => undefined }
         probe.svg = { interrupt: () => undefined, node: () => ({ __zoom: { x: 20, y: 30, k: 0.36 } }), call: () => pans++ }
         probe.zoom = { transform: () => undefined }
         return { probe, template, counts: () => ({ layouts, paints, portSorts, pans }), resize: () => { view = { width: 1100, height: 700 } } }

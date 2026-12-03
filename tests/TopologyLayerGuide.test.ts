@@ -1,5 +1,5 @@
 import { strict as assert } from 'assert'
-import { topologyLayerGuide, LayerGuideLayout, layerGuideCompactHeight } from '../src/TopologyLayerGuide'
+import { topologyLayerGuide, LayerGuideLayout, layerGuideCompactHeight, layerGuideTickRowHeight } from '../src/TopologyLayerGuide'
 
 const verify = (layout: Map<number, LayerGuideLayout>, selected: number | null = null) => {
     const visible = [...layout.values()].filter(row => row.visible).sort((a, b) => a.y - b.y)
@@ -84,5 +84,63 @@ describe('Screen-space topology layer guide', () => {
     it('keeps a single layer full-size and handles an empty layer without geometry', () => {
         assert.equal(topologyLayerGuide([{ weight: 1, y: 100, expandedHeight: 82 }], 1000, null).get(1)?.compact, false)
         assert.equal(topologyLayerGuide([], 1000, null).size, 0)
+    })
+
+    it('keeps all twelve tick labels at their own row centers at 24%', () => {
+        const items = Array.from({ length: 12 }, (_, weight) => ({ weight, y: 30 + weight * 62, expandedHeight: 82 }))
+        const layout = topologyLayerGuide(items, 960, 3, undefined, { ticks: true })
+        assert.ok([...topologyLayerGuide(items, 960, 3).values()].every(row => row.compact))
+        for (const item of items) {
+            const row = layout.get(item.weight)!
+            assert.equal(row.y, item.y)
+            assert.ok(row.visible && !row.compact)
+            assert.deepEqual(row.members, [item.weight])
+        }
+    })
+
+    it('keeps a crowded selected tick at its projected center and skips rows behind recent objects', () => {
+        const items = [
+            { weight: 1, y: 24, expandedHeight: 82 },
+            { weight: 2, y: 40, expandedHeight: 82 },
+            { weight: 3, y: 40 + layerGuideTickRowHeight, expandedHeight: 82 },
+            { weight: 4, y: 93, expandedHeight: 82 }
+        ]
+        const layout = topologyLayerGuide(items, 160, 2, undefined, { ticks: true, visibleBottom: 100 })
+        assert.deepEqual([...layout.values()].filter(row => row.visible).map(row => row.weight), [2, 3])
+        assert.equal(layout.get(2)?.y, 40)
+        assert.deepEqual(layout.get(2)?.members, [1, 2])
+        assert.ok([...layout.values()].every(row => !row.members.includes(4)))
+    })
+
+    it('keeps stacked icons aligned, with labels wherever there is room above recent objects', () => {
+        const items = [20, 67, 106, 145, 210, 241].map((y, weight) => ({ weight, y, expandedHeight: 46 }))
+        const layout = topologyLayerGuide(items, 300, 2, undefined, { stacked: true, visibleBottom: 229 })
+        const visible = [...layout.values()].filter(row => row.visible)
+        assert.deepEqual(visible.map(row => row.weight), [0, 1, 2, 3, 4])
+        assert.deepEqual(visible.map(row => row.y), items.slice(0, 5).map(row => row.y))
+        assert.deepEqual(visible.map(row => row.compact), [true, true, false, true, true])
+    })
+
+    it('keeps both names at their own centers when expanded Fit cannot fit stacked icons', () => {
+        const items = [{ weight: 7090, y: 415, expandedHeight: 49 }, { weight: 7050, y: 443, expandedHeight: 49 }]
+        const rows = topologyLayerGuide(items, 700, 7050, undefined, { stacked: true })
+        for (const item of items) {
+            const row = rows.get(item.weight)!
+            assert.equal(row.visible, true)
+            assert.equal(row.compact, true)
+            assert.equal(row.y, item.y)
+            assert.deepEqual(row.members, [item.weight])
+        }
+    })
+
+    it('centers a tall expanded lane in its visible span when panning hides its center', () => {
+        const item = { weight: 7080, y: 640, expandedHeight: 49, span: [310, 970] as [number, number] }
+        const read = (y: number, span: [number, number]) =>
+            topologyLayerGuide([{ ...item, y, span }], 520, 7080, undefined, { stacked: true, visibleBottom: 490 }).get(7080)!
+        assert.equal(read(item.y, item.span).y, 400)
+        assert.equal(read(item.y, item.span).visible, true)
+        assert.equal(read(402, [100, 704]).y, 402)
+        assert.equal(read(-110, [-470, 250]).y, 125)
+        assert.equal(read(730, [505, 955]).visible, false)
     })
 })

@@ -18,9 +18,11 @@ describe('LLDP topology freshness without agent events (F05)', () => {
     it('redraws at the next expiry and replaces the timer on observation refresh', () => {
         const source = ts.createSourceFile('Topology.tsx', readFileSync(path.join(__dirname, '../src/Topology.tsx'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
         const component = source.statements.filter(ts.isClassDeclaration).find(item => item.name?.text === 'Topology')!
-        const method = component.members.find(item => ts.isMethodDeclaration(item) && item.name.getText(source) === 'scheduleLLDPExpiry')!
+        const methods = component.members.filter(item => ts.isMethodDeclaration(item)
+            && ['scheduleLLDPExpiry', 'refreshLiveTopology'].includes(item.name.getText(source)))
+            .map(item => item.getText(source)).join('\n')
         let callback: () => void = () => {}, nextID = 0, cleared: number[] = [], delay = 0
-        const Probe = vm.runInNewContext(ts.transpile(`class Probe { ${method.getText(source)} }; Probe`, { target: ts.ScriptTarget.ES2018 }), {
+        const Probe = vm.runInNewContext(ts.transpile(`class Probe { ${methods} }; Probe`, { target: ts.ScriptTarget.ES2018 }), {
             nextLLDPExpiryDelay: (links: any) => nextLLDPExpiryDelay(links, 100),
             window: { clearTimeout: (id: number) => cleared.push(id), setTimeout: (cb: any, ms: number) => { callback = cb; delay = ms; return ++nextID } }
         })

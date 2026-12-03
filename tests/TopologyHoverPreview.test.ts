@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as ts from 'typescript'
 import * as vm from 'vm'
-import { TOPOLOGY_HOVER_PREVIEW_WIDTH, TOPOLOGY_HOVER_PREVIEW_DELAY, topologyHoverPreviewViewport, topologyHoverPreviewEnabled as enabled, topologyHoverPreviewPosition as position } from '../src/TopologyHoverPreviewLayout'
+import { TOPOLOGY_HOVER_PREVIEW_WIDTH, TOPOLOGY_HOVER_PREVIEW_DELAY, topologyHoverPreviewViewport, topologyHoverPreviewEnabled as enabled, topologyHoverPreviewPosition as position, topologyIdentityPreviewPosition } from '../src/TopologyHoverPreviewLayout'
 
 function previewProbe() {
     const source = fs.readFileSync(path.resolve(__dirname, '../src/TopologyHoverPreview.tsx'), 'utf8')
@@ -16,7 +16,7 @@ function previewProbe() {
         createPortal: (tree: any) => tree, TopologyHoverPreviewContent: 'preview-content', TOPOLOGY_HOVER_PREVIEW_WIDTH, topologyHoverPreviewPosition: position,
         topologyHoverPreviewEnabled: enabled, TOPOLOGY_HOVER_PREVIEW_DELAY, topologyHoverPreviewViewport, TOPOLOGY_TOOLTIP_DISMISS_EVENT: 'dismiss', Event: class { constructor(public type: string) {} },
         document: { querySelectorAll: () => [] },
-        getComputedStyle: () => ({ length: 1, 0: '--topology-object-text', getPropertyValue: () => '#25334b' }),
+        getComputedStyle: (element: any) => ({ length: 1, 0: '--topology-object-text', getPropertyValue: () => '#25334b', borderTopLeftRadius: element.radius }),
         window: { innerWidth: 1000, innerHeight: 700, setTimeout: (fn: () => void, delay: number) => { delays.push(delay); timers.set(++timerID, fn); return timerID }, clearTimeout: (id: number) => timers.delete(id),
             dispatchEvent: (event: any) => events.push(event.type) } }
     vm.createContext(context)
@@ -26,6 +26,8 @@ function previewProbe() {
     const attrs = new Map<string, string>(), paint = new Map<string, string>()
     const anchor = { get isConnected() { return connected }, matches: () => hovered,
         querySelector: (selector: string) => {
+            if (selector === '.topology-object-node__type' || selector === '.topology-object-node__type[role="button"]'
+                || selector.startsWith('[aria-describedby=')) return null
             assert.equal(selector, ':scope > .node-card-bg')
             return { getBoundingClientRect: () => ({ left: 100, right: 100 + 440 * scale, top: 100, bottom: 100 + 384 * scale, width: 440 * scale, height: 384 * scale }) }
         },
@@ -39,6 +41,83 @@ function previewProbe() {
 }
 
 describe('Topology Hover Preview', () => {
+    it('places passive Hover clear of Quick View or omits it when all sides are blocked', () => {
+        const anchor = { left: 270, right: 306, top: 112, bottom: 148 }
+        const size = { width: 224, height: 72 }
+        const viewport = { width: 600, height: 350, top: 64 }
+        assert.deepEqual(topologyIdentityPreviewPosition(anchor, size, viewport,
+            { left: 270, right: 580, top: 158, bottom: 320 }), { left: 34, top: 112 })
+        assert.equal(topologyIdentityPreviewPosition(anchor, size, viewport,
+            { left: 8, right: 590, top: 72, bottom: 342 }), undefined)
+    })
+    it('shows a selected object immediately and keeps it available through another click on that object', () => {
+        const p = previewProbe(), card = { ...p.card('NIC group'), compact: true }
+        const box = p.anchor.querySelector(':scope > .node-card-bg')
+        const target = {}
+        p.anchor.querySelector = (selector: string) => selector === ':scope > .node-card-bg' ? box : null
+        Object.assign(p.anchor, { contains: (node: object) => node === target })
+        p.hovered(false)
+        p.preview.show(card, p.anchor, 'selection')
+        assert.strictEqual(p.preview.state.card, card)
+        assert.equal(p.timers.size, 0)
+        p.preview.onOutsideMove({ type: 'mousedown', target })
+        p.preview.leave()
+        p.preview.dismissTransient()
+        p.preview.show(p.card('neighbor'), p.anchor)
+        assert.strictEqual(p.preview.state.card, card)
+        p.preview.onOutsideMove({ type: 'mousedown', target: {} })
+        assert.equal(p.preview.state.card, undefined)
+    })
+    it('lists the first three VM targets and opens the original relationship scope with all evidence', () => {
+        const p = previewProbe(), card = p.card('vm')
+        card.model = { ...card.model, infrastructure: true, resourceType: 'libvirt', kind: '사용자 가상머신' }
+        Object.assign(p.anchor, { closest: () => null })
+        let inspected = 0
+        const overview = { targetCount: 5, viaCount: 6, relationCount: 8, drawnCount: 1, group: false,
+            kinds: [{ label: '가상 네트워크', count: 8 }], onInspect: () => { inspected++ },
+            targets: [1, 2, 3, 4].map(n => ({ id: String(n), name: `bridge-${n}`, relationCount: n,
+                viaCount: 1, via: ['private IP and network'] })) }
+        p.preview.show(card, p.anchor, 'selection', overview)
+        const elements = (tree: any): any[] => Array.isArray(tree) ? tree.reduce((all, child) => all.concat(elements(child)), [])
+            : tree?.type ? [tree, ...elements(tree.children)] : []
+        const content = (tree: any): string => Array.isArray(tree) ? tree.map(content).join('')
+            : tree?.type ? content(tree.children) : typeof tree === 'string' || typeof tree === 'number' ? String(tree) : ''
+        const rendered = p.preview.render()
+        const renderedElements = elements(rendered)
+        assert.deepEqual(renderedElements.filter(element => element.type === 'li').map(content),
+            ['bridge-11건', 'bridge-22건', 'bridge-33건'])
+        assert.match(content(rendered), /대상 5개 · 공유 객체 6개.*추가 2개.*원본 관계 8개 보기/)
+        assert.doesNotMatch(content(rendered), /private IP and network|캔버스에 경유 관계/)
+        const original = renderedElements.find(element => element.type === 'button')
+        original.props.onClick({ stopPropagation() {} })
+        assert.equal(inspected, 1)
+        assert.equal(overview.targets.length, 4)
+    })
+    it('matches the projected group corners at 33%, 55% and 100%, including expanded headers', () => {
+        for (const scale of [.33, .55, 1]) for (const [size, radius] of [[72, 12], [40, 7]]) {
+            const p = previewProbe()
+            const rect = { left: 100, top: 100, right: 100 + size * scale, bottom: 100 + size * scale, width: size * scale, height: size * scale }
+            p.anchor.querySelector = (selector: string): any => selector === '.topology-object-node__type'
+                ? { closest: () => ({}), offsetWidth: size, radius: `${radius}px`, getBoundingClientRect: () => rect } : null
+            p.preview.show({ ...p.card('NIC group'), compact: true }, p.anchor); p.flush()
+            const halo = p.preview.render().children[0]
+            assert.ok(Math.abs(halo.props.style.borderRadius - (radius * scale + 1)) < 1e-6)
+            assert.equal(halo.props.style.width, rect.width + 2)
+        }
+    })
+    it('anchors an Icon Field preview and circular halo to the rendered icon instead of its invisible hit slot', () => {
+        const p = previewProbe(), rect = { left: 300, right: 331, top: 250, bottom: 281, width: 31, height: 31 }
+        p.anchor.querySelector = (selector: string): any => selector === '.topology-object-node__type'
+            ? { getBoundingClientRect: () => rect } : null
+        const card = { ...p.card('bridge0'), compact: true }
+        p.preview.show(card, p.anchor); p.flush()
+        assert.equal(p.preview.state.anchor.width, 31)
+        assert.equal(p.preview.state.source.width, 31)
+        const halo = p.preview.render().children[0]
+        assert.equal(halo.props.style.width, 33)
+        assert.equal(halo.props.style.borderRadius, '50%')
+        assert.strictEqual(p.preview.state.card.model, card.model)
+    })
     it('positions using measured, wrapping screen content instead of legacy SVG aspect ratio', () => {
         const p = previewProbe(); p.preview.show(p.card('long-name'), p.anchor); p.flush()
         p.preview.element.current = { querySelector: () => ({ getBoundingClientRect: () => ({ height: 250 }) }) }
@@ -67,6 +146,13 @@ describe('Topology Hover Preview', () => {
         assert.deepEqual(position({ left: 100, right: 140, top: 100, bottom: 140 }, { width: 360, height: 320 }, { width: 1000, height: 700 }), { left: 100, top: 152 })
         assert.deepEqual(position({ left: 940, right: 980, top: 660, bottom: 690 }, { width: 360, height: 320 }, { width: 1000, height: 700 }), { left: 632, top: 328 })
         assert.deepEqual(position({ left: -10, right: 10, top: -10, bottom: 10 }, { width: 224, height: 120 }, { width: 240, height: 136 }), { left: 8, top: 8 })
+    })
+
+    it('places a taller relationship preview below the canvas toolbar', () => {
+        assert.deepEqual(position({ left: 860, right: 890, top: 420, bottom: 450 }, { width: 280, height: 370 },
+            { width: 1704, height: 858, top: 64 }), { left: 860, top: 462 })
+        assert.deepEqual(position({ left: 860, right: 890, top: 420, bottom: 450 }, { width: 280, height: 370 },
+            { width: 1704, height: 858, top: 64 }, 'left'), { left: 568, top: 420 })
     })
     it('does no rendering for drive-by movement or hover above 20%', () => {
         const p = previewProbe()
@@ -120,7 +206,7 @@ describe('Topology Hover Preview', () => {
         p.preview.show(first, p.anchor); p.flush()
         p.preview.show(next, p.anchor)
         assert.strictEqual(p.preview.state.card, first, 'retain the current preview until its replacement is ready')
-        assert.deepEqual(p.delays, [300, 300])
+        assert.deepEqual(p.delays, [300, 0])
         p.flush(); assert.strictEqual(p.preview.state.card, next)
     })
     it('cancels a pending neighbour switch when the pointer returns to the original card', () => {
@@ -139,7 +225,7 @@ describe('Topology Hover Preview', () => {
             p.preview.updateCard(updated, p.anchor)
             assert.strictEqual(p.preview.state.card, first)
         }
-        assert.deepEqual(p.delays, [300, 300])
+        assert.deepEqual(p.delays, [300, 0])
         p.flush(); assert.strictEqual(p.preview.state.card, updated)
     })
     it('keeps a stationary hover open through repeated live card and group updates', () => {

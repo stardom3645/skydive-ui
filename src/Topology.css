@@ -1,3 +1,30 @@
+:root {
+    --netdive-motion-feedback: 130ms;
+    --netdive-motion-press: 90ms;
+    --netdive-motion-focus: 200ms;
+    --netdive-motion-group-focus: 180ms;
+    --netdive-motion-dismiss: 160ms;
+    --netdive-motion-preview: 220ms;
+    --netdive-motion-preview-exit: 200ms;
+    --netdive-motion-detail-open: 280ms;
+    --netdive-motion-detail-close: 220ms;
+    --netdive-motion-out: cubic-bezier(.16, 1, .3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --netdive-motion-feedback: 0ms;
+        --netdive-motion-press: 0ms;
+        --netdive-motion-focus: 0ms;
+        --netdive-motion-group-focus: 0ms;
+        --netdive-motion-dismiss: 0ms;
+        --netdive-motion-preview: 0ms;
+        --netdive-motion-preview-exit: 0ms;
+        --netdive-motion-detail-open: 0ms;
+        --netdive-motion-detail-close: 0ms;
+    }
+}
+
 svg {
     cursor: default;
 }
@@ -127,10 +154,154 @@ svg {
     fill: var(--topology-level-label-active-text);
 }
 
+.level-label-tick-title,
+.level-label-tick {
+    display: none;
+}
+
+.level-labels--ticks .level-label-panel-surface,
+.level-labels--ticks .level-label > :is(.level-label-indicator, .level-label-icon, .level-label-router-icon,
+    .level-label-switch-icon, .level-label-badge, .level-label-title, .level-label-collapsed-count) {
+    display: none;
+}
+
+.level-labels--ticks .level-label .level-label-tick-title {
+    display: block;
+    font-size: 13px;
+    fill: var(--topology-level-tick-ink, var(--topology-level-label-text));
+}
+
+.level-labels--ticks .level-label-tick {
+    display: block;
+    stroke: var(--topology-level-tick-ink, var(--topology-level-label-text));
+    stroke-opacity: 0.8;
+    stroke-width: 1.5px;
+    stroke-dasharray: 16 12;
+}
+
+.level-labels--ticks .level-label-active .level-label-tick-title {
+    fill: var(--topology-level-label-active-title);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.level-labels--ticks .level-label-active .level-label-tick {
+    stroke: var(--topology-level-label-active-title);
+    stroke-opacity: 1;
+    stroke-width: 2.25px;
+    stroke-dasharray: none;
+}
+
+.level-spotlight-band {
+    fill: var(--topology-level-label-active-title);
+    opacity: 0;
+    transition: opacity var(--netdive-motion-dismiss) ease-out;
+}
+
+.level-spotlight-band.is-active {
+    opacity: .075;
+    transition-duration: var(--netdive-motion-focus);
+}
+
+.level-spotlight-bands--refined > .level-spotlight-band.is-active {
+    opacity: .025;
+}
+
+/* Keep the fade on deselect. A new active row clears the prior fill immediately. */
+.level-spotlight-bands--refined:has(> .is-active) > .level-spotlight-band:not(.is-active) {
+    transition: none;
+}
+
+.level-labels--spotlight .level-label :is(.level-label-tick-title, .level-label-tick) {
+    display: none;
+}
+
+.level-labels--spotlight .level-label .level-spotlight-title {
+    font-size: 13px;
+    fill: var(--topology-level-tick-ink, var(--topology-level-label-text));
+    transition: fill var(--netdive-motion-feedback) ease-out;
+}
+
+.level-spotlight-icon {
+    fill: currentColor;
+    color: var(--topology-level-tick-ink, var(--topology-level-label-text));
+    transition: color var(--netdive-motion-feedback) ease-out;
+}
+
+.level-spotlight-icon-outline {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.level-label .level-spotlight-icon-fallback {
+    font: 900 30px 'Font Awesome 5 Free';
+    fill: currentColor;
+}
+
+.level-spotlight-accent {
+    fill: var(--topology-level-label-active-title);
+    opacity: 0;
+    transition: opacity var(--netdive-motion-dismiss) ease-out;
+}
+
+.level-labels--spotlight .level-label-active .level-spotlight-title {
+    fill: var(--topology-level-label-active-title);
+    font-weight: 600;
+}
+
+.level-label-active .level-spotlight-icon { color: var(--topology-level-label-active-title); }
+.level-label-active .level-spotlight-accent {
+    opacity: 1;
+    transition-duration: var(--netdive-motion-focus);
+}
+
+:is(.level-labels--seamless, .level-labels--stacked-spotlight) > :is(.level-label-backdrop, .level-label-panel-surface),
+.level-labels--seamless > .level-spotlight-bands,
+.level-labels--seamless .level-label > :is(.level-label-indicator, .level-label-icon, .level-label-router-icon,
+    .level-label-switch-icon, .level-label-badge, .level-label-title, .level-label-collapsed-count) {
+    display: none;
+}
+
+.level-labels--seamless .level-label > .level-spotlight-title {
+    fill: var(--topology-level-tick-ink, var(--topology-level-label-text));
+    font-size: 13px;
+    text-anchor: middle;
+    transition: fill var(--netdive-motion-focus) var(--netdive-motion-out), font-weight var(--netdive-motion-focus) ease-out;
+}
+
+.level-labels--stacked-spotlight .level-label > .level-spotlight-title { text-anchor: middle; }
+
+:is(.level-labels--seamless, .level-labels--stacked-spotlight) .level-label-compact > .level-spotlight-icon { display: none; }
+
+.level-labels--seamless .level-label-active > .level-spotlight-title {
+    fill: var(--topology-level-label-active-title);
+    font-weight: 600;
+}
+
+.level-labels--seamless .level-spotlight-icon {
+    transition-duration: var(--netdive-motion-focus);
+    transition-timing-function: var(--netdive-motion-out);
+}
+
 .hiera-links {
     fill: none;
     stroke: var(--topology-hiera-links);
     stroke-width: 1.2;
+}
+
+.topology-node-exiting, .topology-node-exiting * { pointer-events: none !important; }
+
+.topology-derived-relations path {
+    fill: none;
+    stroke: var(--topology-level-label-active-title);
+    stroke-opacity: .72;
+    stroke-width: 2px;
+    stroke-dasharray: 1 6;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
 }
 
 .link-overlays {
@@ -218,9 +389,16 @@ svg {
 .link-wraps {
     stroke: #000;
     stroke-width: 30;
-    opacity: 0;
+    stroke-opacity: 0;
     fill: none;
     pointer-events: auto;
+}
+
+.link-wraps .link-wrap[role="button"]:focus-visible {
+    stroke: var(--topology-object-selected-border, #1677ff);
+    stroke-width: 3;
+    stroke-opacity: 1;
+    vector-effect: non-scaling-stroke;
 }
 
 .link-label {
@@ -1543,6 +1721,7 @@ svg {
 /* Hosts and Kubernetes clusters share rounded Glass surfaces.
  * Group header cards do not add separate background surfaces. */
 .topology-group-regions, .topology-group-region path { pointer-events: none; }
+.topology-scene.is-infrastructure-scene > .groups { pointer-events: none; }
 .topology-namespace-region, .topology-namespace-region__shade { pointer-events: none; }
 .topology-namespace-region__shade {
     fill: var(--topology-group-base-color, #dadada);
@@ -1897,3 +2076,140 @@ svg {
 .is-relationship-explorer .links .relationship-edge--scheduling { stroke-dasharray: 2 4; }
 .is-relationship-explorer .links .relationship-edge--reference { stroke-width: 1.5; }
 .is-relationship-explorer .links .relationship-edge--storage { stroke-width: 2; }
+
+.topology-edge-controls {
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    overflow: hidden;
+    pointer-events: none;
+    color: var(--topology-object-text, #33455b);
+    --edge-control-border: #8090a4;
+    --edge-control-text: #33455b;
+}
+
+[data-topology-theme="dark"] .topology-edge-controls {
+    --edge-control-text: #c4d3e7;
+}
+
+.topology-edge-badge {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    height: 28px;
+    padding: 0;
+    transform: translate(-50%, -50%);
+    isolation: isolate;
+    pointer-events: auto;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--edge-control-text);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.topology-edge-badge::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    z-index: -1;
+    border: 1px solid var(--edge-control-border);
+    border-radius: 999px;
+    background: var(--topology-object-surface, white);
+}
+
+.topology-edge-badge[data-edge-tight] {
+    height: 24px;
+}
+
+.topology-edge-badge[data-edge-tight]::before {
+    inset-block: 2px;
+}
+
+.topology-edge-badge[data-edge-muted]:not(:hover, :focus-visible) {
+    opacity: .58;
+}
+
+.topology-edge-badge:hover::before,
+.topology-edge-badge[aria-expanded="true"]::before {
+    border-color: var(--topology-object-selected-border, #1677ff);
+}
+
+.topology-edge-badge:focus-visible,
+.topology-edge-inspector :focus-visible {
+    outline: 2px solid var(--topology-object-selected-border, #1677ff);
+    outline-offset: 2px;
+}
+
+.topology-edge-inspector {
+    position: absolute;
+    width: min(314px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
+    overflow: auto;
+    pointer-events: auto;
+    z-index: 1;
+    padding: 12px 14px;
+    border: 1px solid var(--edge-control-border);
+    border-radius: 8px;
+    background: var(--topology-object-surface, white);
+    color: var(--topology-object-text, #33455b);
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.topology-edge-inspector:focus {
+    outline: none;
+}
+
+.topology-edge-inspector-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.topology-edge-inspector strong {
+    font-weight: 650;
+}
+
+.topology-edge-inspector p {
+    margin: 4px 0 10px;
+    color: var(--edge-control-text);
+    font-size: 12px;
+}
+
+.topology-edge-inspector button {
+    padding: 4px 8px;
+    border: 1px solid var(--topology-object-border, #ced6e0);
+    border-radius: 5px;
+    background: var(--topology-object-surface, white);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.topology-edge-inspector button:hover {
+    border-color: var(--edge-control-border);
+}
+
+.topology-edge-inspector-header button {
+    padding: 0 3px;
+    border: 0;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.topology-edge-inspector-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.topology-edge-inspector-actions {
+    margin-top: 6px;
+}

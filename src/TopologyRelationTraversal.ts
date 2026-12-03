@@ -5,6 +5,14 @@ import { kubernetesRelationNode, kubernetesObjectIdentity } from './KubernetesRe
 export type ConnectionScope = 'direct' | 'all'
 export interface RelationNode { id: string; data: any }
 export interface RelationEdge { id: string; source: RelationNode; target: RelationNode; data: any }
+export interface HierarchicalRelationNode extends RelationNode {
+    children: ReadonlyArray<HierarchicalRelationNode>
+}
+export interface DerivedRelationTarget {
+    targetID: string
+    evidence: Array<{ edge: RelationEdge; viaID: string; kind: 'physical' | 'virtual' }>
+    directlyConnected: boolean
+}
 type Phase = 'seed' | 'up' | 'down' | 'both' | 'reference' | 'terminal'
 type Kind = 'owner' | 'network' | 'reference' | 'placement' | 'unknown'
 export interface ConnectionTraversal {
@@ -61,6 +69,21 @@ export function connectionRelationKind(edge: RelationEdge): Kind {
     return relation === a && pairs[a]?.includes(b) ? 'reference' : 'unknown'
 }
 
+/** An explicit summary scope is an ID lookup, never a neighborhood traversal. */
+export function topologySummaryNeighborhood(memberIDs: Iterable<string>, collected: ReadonlyMap<string, RelationEdge>,
+    nodes: ReadonlyMap<string, RelationNode>, kubernetes: boolean, now = Date.now()): RelationshipNeighborhood {
+    const nodeIDs = new Set<string>(), linkIDs = new Set<string>()
+    for (const id of memberIDs) {
+        const edge = collected.get(id)
+        if (!edge || !active(edge, now) || !validStoragePair(edge)) continue
+        const source = nodes.get(edge.source.id), target = nodes.get(edge.target.id)
+        if (!source || !target || source === target || [source, target].some(node =>
+            node.id === 'root' || node.data?.IsTopologyGroup || kubernetesRelationNode(node) !== kubernetes)) continue
+        linkIDs.add(id); nodeIDs.add(source.id); nodeIDs.add(target.id)
+    }
+    return { nodeIDs, linkIDs, distances: new Map(), omittedNodes: 0, unknownRelations: 0, truncated: false }
+}
+
 export class TopologyRelationGraph {
     private adjacent = new Map<string, RelationEdge[]>()
     private tiers = new Map<string, number | undefined>()
@@ -83,6 +106,39 @@ export class TopologyRelationGraph {
                 const list = this.adjacent.get(node.id) || []; list.push(edge); this.adjacent.set(node.id, list)
             }
         }
+    }
+
+    /** Only ownership descendants and their own incident network edges.
+     * Traversal never follows an external network edge to another hop. */
+    descendantNetworkOverview(owner: HierarchicalRelationNode, now = Date.now()): DerivedRelationTarget[] {
+        const members = new Set([owner.id])
+        const pending = [...owner.children]
+        for (let i = 0; i < pending.length; i++) {
+            const node = pending[i]
+            if (members.has(node.id) || !this.nodes.has(node.id) || kubernetesRelationNode(node) || node.data?.IsTopologyGroup) continue
+            members.add(node.id)
+            node.children.forEach(child => pending.push(child))
+        }
+        const targets = new Map<string, DerivedRelationTarget>(), direct = new Set<string>()
+        for (const id of members) {
+            for (const edge of this.adjacent.get(id) || []) {
+                const targetID = edge.source.id === id ? edge.target.id : edge.source.id
+                if (members.has(targetID) || !active(edge, now)) continue
+                const kind = relationshipRelation(edge)?.type
+                if (kind !== 'physical' && kind !== 'virtual') continue
+                if (id === owner.id) {
+                    direct.add(targetID)
+                    continue
+                }
+                let target = targets.get(targetID)
+                if (!target) {
+                    target = { targetID, evidence: [], directlyConnected: direct.has(targetID) }
+                    targets.set(targetID, target)
+                }
+                target.evidence.push({ edge, viaID: id, kind })
+            }
+        }
+        return [...targets.values()]
     }
     private tier(node: RelationNode): number | undefined {
         if (this.tiers.has(node.id)) return this.tiers.get(node.id)

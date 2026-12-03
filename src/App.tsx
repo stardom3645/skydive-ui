@@ -1,10 +1,18 @@
+import { topologyJSONRequest } from './api/topologyJSONRequest'
 import type { TopologyCanvasPattern } from './design-system/TopologyTokens'
 import { TopologyMessageQueue } from './TopologyMessageQueue'
 import { TopologySearchEntry, topologySearchEntry, createTopologySearchIndex, normalizeTopologySearch } from './TopologySearch'
 import { MoldNetworkViewControl } from './MoldNetworkViewControl'
 import { InfrastructureVMLayoutControl } from './InfrastructureVMLayoutControl'
 import { TopologyToolbarButton } from './TopologyToolbarButton'
+import { TopologyDetailResizeHandle } from './TopologyDetailResizeHandle'
+import './TopologyDetailDock.css'
 import { InfrastructureVMLayoutMode } from './InfrastructureCompactLayout'
+import { topologySpaceComparisonEnabled, topologyStructureComparisonEnabled } from './TopologyStructureCompare'
+import type { SwitchPortGridColumns } from './TopologyStructureCompare'
+import { topologySwitchBundleComparisonEnabled } from './TopologySwitchBundles'
+import type { StaggeredGroupResult } from './TopologyStaggeredGroups'
+import './TopologyStaggeredGroups.css'
 import { getMoldNetworkIndex, moldVMNetworks, matchMoldNIC, MoldNICNetwork } from './MoldTopologyNetworks'
 import { getMoldNetworks } from './RelatedServicesAPI'
 import { canonicalVMUUID, parseExternalObjectRequest, safeLocalReturn, sameAnalyzerOrigin } from './ExternalObjectNavigation'
@@ -163,7 +171,7 @@ import { isCurrentKubernetesPod, isKubernetesPod } from './KubernetesPodLifecycl
 import AutoCompleteInput from './AutoComplete'
 import {
   AppState,
-  selectElement, unselectElement,
+  selectElement, unselectElement, restoreSelection,
   bumpRevision,
   session, closeSession
 } from './Store'
@@ -225,6 +233,7 @@ interface Props extends WithSnackbarProps {
 
   selectElement: typeof selectElement
   unselectElement: typeof unselectElement
+  restoreSelection: typeof restoreSelection
   selection: Array<Node | Link>
   bumpRevision: typeof bumpRevision
   session: session
@@ -340,6 +349,11 @@ const saveTopologyDisplayOptions = (options: TopologyDisplayOptions) => {
 }
 
 interface State {
+  topologySpaceMode: 'current' | 'adaptive-grid' | 'shared-bands'
+  switchPortGridColumns?: SwitchPortGridColumns
+  topologySwitchBundles: boolean
+  staggeredGroups: boolean
+  staggeredGroupResult?: StaggeredGroupResult
   externalObjectNavigation?: { state: string; message: string }
   kubernetesObjectNodes: boolean
   infrastructureObjectNodes: boolean
@@ -704,6 +718,9 @@ class App extends React.Component<Props, State> {
     super(props)
 
     this.state = {
+      topologySpaceMode: 'adaptive-grid',
+      topologySwitchBundles: false,
+      staggeredGroups: false,
       kubernetesObjectNodes: true,
       infrastructureObjectNodes: true,
       infrastructureVMLayout: 'compact',
@@ -1254,7 +1271,8 @@ class App extends React.Component<Props, State> {
       ...options,
       signal: controller.signal
     }
-    return fetch(path, authenticatedRequestOptions(this.props.session.token, requestOptions)).then((resp) => {
+    const read = !options.method || options.method === "GET" ? topologyJSONRequest : fetch
+    return read(path, authenticatedRequestOptions(this.props.session.token, requestOptions)).then((resp) => {
       if (!resp.ok) {
         throw new Error(`kubernetes api failed: ${resp.status}`)
       }
@@ -1345,7 +1363,7 @@ class App extends React.Component<Props, State> {
   private refreshTopologyForMoldClusterState() {
     if (!this.tc) return
     this.reconcileKubernetesWorkloadHierarchy()
-    this.tc.renderTree()
+    this.tc.refreshLiveTopology()
   }
 
   private saveKubernetesClusterSelection(selectedIds: string[], changedClusterID?: string, successMessage?: string) {
@@ -2410,12 +2428,12 @@ class App extends React.Component<Props, State> {
     return this.config.linkAttrs(link)
   }
 
-  onNodeSelected(node: Node, active: boolean) {
+  onNodeSelected(node: Node, active: boolean, showDetails = true) {
     if (active) {
       this.recordSelectionHistory(node)
       this.props.selectElement(node)
       this.addRecentViewedNode(node)
-      this.openSelection()
+      if (showDetails) this.openSelection()
       this.syncGroupVisibleNodeIDs()
     } else {
       if (this.tc) {
@@ -2499,6 +2517,19 @@ class App extends React.Component<Props, State> {
     })
   }
 
+  private captureRelationshipSelection = () => ({
+    items: this.props.selection.map(({ id, type }) => ({ id, type })),
+    panelOpen: this.state.isSelectionOpen
+  })
+
+  private restoreRelationshipSelection = (selection: Array<Node | Link>, panelOpen: boolean) => {
+    this.props.restoreSelection(selection)
+    this.setState({
+      isSelectionOpen: panelOpen,
+      groupVisibleNodeIDs: this.tc ? this.tc.groupVisibleNodeIDs() : new Set<string>()
+    })
+  }
+
   onLinkSelected(link: Link, active: boolean) {
     if (active) {
       this.props.selectElement(link)
@@ -2516,7 +2547,7 @@ class App extends React.Component<Props, State> {
     if (this.tc) {
       this.reconcileManualPortMappingLinks()
       this.reconcileKubernetesWorkloadHierarchy()
-      this.tc.renderTree();
+      this.tc.refreshLiveTopology()
       this.pruneRecentViewedNodes()
       if (this.state.isEventHistoryOpen || this.state.isProblemsOpen) this.forceUpdate()
     }
@@ -4262,18 +4293,79 @@ class App extends React.Component<Props, State> {
             onChange={infrastructureVMLayout => this.setState({ infrastructureVMLayout })} />
           <AntCheckbox checked={this.state.topologyDisplayOptions.hideDownNodes}
             onChange={event => this.setTopologyDisplayOption('hideDownNodes', event.target.checked)}>다운된 객체 숨김</AntCheckbox>
+          {this.spaceComparisonEnabled() && <div className="netdive-staggered-comparison">
+            <span>개발용 공간 배치 비교</span>
+            <AntSegmented<'current' | 'adaptive-grid' | 'shared-bands'> size="small" aria-label="개발용 공간 배치 비교"
+              value={this.state.topologySpaceMode}
+              options={[{ label: '기존', value: 'current' }, { label: 'A 적응형', value: 'adaptive-grid' }, { label: 'B 공간 배분', value: 'shared-bands' }]}
+              onChange={topologySpaceMode => this.setState({ topologySpaceMode })} />
+            <span>스위치 포트 그리드</span>
+            <AntSegmented<'auto' | SwitchPortGridColumns> size="small" aria-label="스위치 포트 그리드 비교"
+              value={this.state.switchPortGridColumns ?? 'auto'}
+              options={[{ label: '자동', value: 'auto' }, { label: '5열', value: 5 }, { label: '6열', value: 6 }]}
+              onChange={columns => this.setState({ switchPortGridColumns: columns === 'auto' ? undefined : columns })} />
+          </div>}
+          {this.state.infrastructureObjectNodes && topologySwitchBundleComparisonEnabled(process.env.NODE_ENV === 'development', window.location.search)
+            && <div className="netdive-staggered-comparison">
+              <span>개발용 스위치 연결선 비교</span>
+              <AntSegmented<'direct' | 'bundled'> size="small" aria-label="개발용 스위치 연결선 비교"
+                value={this.state.topologySwitchBundles ? 'bundled' : 'direct'}
+                options={[{ label: '기존 곡선', value: 'direct' }, { label: '연결선 정리', value: 'bundled' }]}
+                onChange={mode => this.setState({ topologySwitchBundles: mode === 'bundled' })} />
+            </div>}
+          {this.staggeredComparisonEnabled() && <div className="netdive-staggered-comparison">
+            <span>개발용 그룹 배치 비교</span>
+            <AntSegmented<'current' | 'staggered'> size="small" aria-label="개발용 그룹 배치 비교"
+              value={this.state.staggeredGroups ? 'staggered' : 'current'}
+              options={[{ label: 'A 중앙', value: 'current' }, { label: 'B 지그재그', value: 'staggered' }]}
+              onChange={mode => this.setState({ staggeredGroups: mode === 'staggered' })} />
+            {this.state.staggeredGroups && this.renderStaggeredComparisonResult()}
+          </div>}
         </React.Fragment>}
       </div>
     </div>
   }
 
   renderTopologyFloatingPanel(classes: any) {
-    const detailPanelOpen = this.state.isSelectionOpen || this.state.isTimetravelOpen
+    const detailPanelOpen = this.state.isTimetravelOpen
     return <aside className={clsx('netdive-topology-floating-panel', detailPanelOpen && 'has-detail-panel',
       this.state.isViewSettingsCollapsed && 'is-collapsed')}
       data-netdive-display-options="true" aria-label="토폴로지 보기 도구">
       {this.renderTopologyDisplayOptions(classes)}
     </aside>
+  }
+
+  private spaceComparisonEnabled() {
+    return topologySpaceComparisonEnabled(process.env.NODE_ENV === 'development', window.location.search)
+      && !this.isKubernetesLayerActive() && this.state.infrastructureObjectNodes
+  }
+
+  private staggeredComparisonEnabled() {
+    return !this.spaceComparisonEnabled() && topologyStructureComparisonEnabled(process.env.NODE_ENV === 'development', window.location.search)
+      && !this.isKubernetesLayerActive() && this.state.infrastructureObjectNodes
+  }
+
+  private onStructureComparisonResult = (result: StaggeredGroupResult | undefined) => {
+    if (result !== this.state.staggeredGroupResult) this.setState({ staggeredGroupResult: result })
+  }
+
+  private renderStaggeredComparisonResult() {
+    const result = this.state.staggeredGroupResult
+    if (!result) return <small>배치 계산 중</small>
+    const { before, after } = result
+    if (!before || !after) return <small>계산량 제한으로 기존 배치 유지</small>
+    const integer = (value: number) => Math.round(value).toLocaleString()
+    return <div className="netdive-staggered-comparison__metrics" aria-live="polite">
+      <span>{result.moves.length ? `${result.moves.length}개 그룹 이동` : '개선 후보 없음 · 기존 위치 유지'}{result.limited ? ' · 탐색 제한' : ''}</span>
+      <span>폭 {integer(before.width)} → {integer(after.width)}</span>
+      <span>높이 {integer(before.height)} → {integer(after.height)}</span>
+      <span>교차 {before.crossings} → {after.crossings}</span>
+      <span>선 겹침 {before.overlaps} → {after.overlaps}</span>
+      <span>아이콘 충돌 {before.iconHits} → {after.iconHits}</span>
+      <span>이름 충돌 {before.labelHits} → {after.labelHits}</span>
+      <span>중간 그룹 관통 {before.groupPasses} → {after.groupPasses}</span>
+      <small>집계 전 관계 · 곡선 샘플/이름 영역 추정<br />동일 유형·경로는 1회 집계 · Fit용 경계 유지</small>
+    </div>
   }
 
   renderNodeTagButtons(classes: any) {
@@ -6246,6 +6338,8 @@ class App extends React.Component<Props, State> {
 
   render() {
     const { classes } = this.props
+    const detailOpen = this.state.isSelectionOpen && !this.state.isTimetravelOpen && !this.state.isProblemsOpen
+    const detailNodeID = detailOpen ? [...this.props.selection].reverse().find(resource => resource.type === 'node')?.id : undefined
     const isDark = this.state.netdiveTheme === "dark"
     const infrastructureHostSummaries = this.infrastructureSummary().hostsById
     return (
@@ -6276,6 +6370,7 @@ class App extends React.Component<Props, State> {
                 <Tooltip title={translate("expandAllNodes")}>
                   <IconButton
                     color="inherit"
+                    aria-label={translate('expandAllNodes')}
                     onClick={this.expandAllNodes.bind(this)}
                     className={classes.topologyIconButton}
                   >
@@ -6285,6 +6380,7 @@ class App extends React.Component<Props, State> {
                 <Tooltip title={translate("collapseAllNodes")}>
                   <IconButton
                     color="inherit"
+                    aria-label={translate('collapseAllNodes')}
                     onClick={this.collapseAllNodes.bind(this)}
                     className={classes.topologyIconButton}
                   >
@@ -6356,6 +6452,9 @@ class App extends React.Component<Props, State> {
               action={<React.Fragment>{!['ready', 'resolving', 'invalid'].includes(this.state.externalObjectNavigation.state) && <AntButton size="small" onClick={this.checkExternalObjectAccess}>다시 확인</AntButton>}
                 <AntButton size="small" onClick={this.clearExternalObjectNavigation}>전체 토폴로지</AntButton></React.Fragment>} />
           </div>}
+          <div className="netdive-topology-workspace"
+            data-detail-state={this.state.isTimetravelOpen ? 'timeline' : detailOpen ? 'open' : 'closed'}>
+          <div className="netdive-topology-workspace__scene">
           {this.renderTopologyFloatingPanel(classes)}
           <Container maxWidth="xl" className={classes.container}>
             <Topology className={classes.topology} ref={node => {
@@ -6363,12 +6462,15 @@ class App extends React.Component<Props, State> {
               if (node) node.setKubernetesProblemsOnly(this.state.kubernetesProblemsOnly)
             }}
               nodeAttrs={this.nodeAttrs.bind(this)}
+              detailNodeID={detailNodeID}
               problemPanelOpen={this.state.isProblemsOpen}
               onReturnToProblems={() => this.openProblemsPanel(true)}
               onProblemResourceNavigate={node => this.navigateProblemResource(node)}
               onProblemFocusCleared={() => this.setState({ problemContextID: undefined })}
               linkAttrs={this.linkAttrs.bind(this)}
               onNodeSelected={this.onNodeSelected.bind(this)}
+              captureRelationshipSelection={this.captureRelationshipSelection}
+              restoreRelationshipSelection={this.restoreRelationshipSelection}
               sortNodesFnc={this.sortNodesFnc.bind(this)}
               weightTitles={this.config.weightTitles()}
               groupSize={this.config.groupSize.bind(this.config)}
@@ -6390,6 +6492,13 @@ class App extends React.Component<Props, State> {
               infrastructureVMLayout={this.isKubernetesLayerActive() ? 'linear' : this.state.infrastructureVMLayout}
               canvasPattern={this.state.topologyDisplayOptions.canvasPattern} topologyTheme={this.state.netdiveTheme}
               infrastructureNodeView={this.state.infrastructureObjectNodes ? 'objects' : 'cards'}
+              structureCompareMode={this.spaceComparisonEnabled() ? this.state.topologySpaceMode
+                : this.staggeredComparisonEnabled() ? this.state.staggeredGroups ? 'staggered' : 'current'
+                  : !this.isKubernetesLayerActive() && this.state.infrastructureObjectNodes ? 'adaptive-grid' : 'current'}
+              switchPortGridColumns={this.spaceComparisonEnabled() ? this.state.switchPortGridColumns : undefined}
+              switchConnectionBundles={this.state.topologySwitchBundles
+                && topologySwitchBundleComparisonEnabled(process.env.NODE_ENV === 'development', window.location.search)}
+              onStructureComparisonResult={this.staggeredComparisonEnabled() ? this.onStructureComparisonResult : undefined}
               kubernetesNodeView={this.state.kubernetesObjectNodes ? 'objects' : 'cards'}
               onInfrastructureVMLayoutResult={infrastructureVMLayoutResult => this.setState({ infrastructureVMLayoutResult })}
               resourceSession={this.props.session}
@@ -6402,9 +6511,13 @@ class App extends React.Component<Props, State> {
               emptyKubernetesContent={this.renderKubernetesEmptyLayer()}
             />
           </Container>
+          </div>
           <Container className={classes.rightPanel} data-netdive-object-panel="true"
+            aria-hidden={!detailOpen && !this.state.isTimetravelOpen ? true : undefined}
+            ref={(panel: HTMLDivElement | null) => panel?.toggleAttribute('inert', !detailOpen && !this.state.isTimetravelOpen)}
             style={this.state.isProblemsOpen ? { display: 'none' } : undefined}>
-            <Paper className={clsx(classes.rightPanelPaper, (!this.state.isSelectionOpen && !this.state.isTimetravelOpen) && classes.rightPanelPaperClose)}
+            <TopologyDetailResizeHandle />
+            <Paper id="netdive-object-panel-content" className={clsx(classes.rightPanelPaper, (!this.state.isSelectionOpen && !this.state.isTimetravelOpen) && classes.rightPanelPaperClose)}
               square={true}>
               {!this.state.isTimetravelOpen &&
                 <SelectionPanel onLocation={this.onSelectionLocation.bind(this)} onClose={this.onSelectionClose.bind(this)} config={this.config}
@@ -6430,6 +6543,7 @@ class App extends React.Component<Props, State> {
               }
             </Paper>
           </Container>
+          </div>
           {this.renderFilters(classes)}
           {this.renderLinkTagButtons(classes)}
         </main>
@@ -6446,6 +6560,7 @@ export const mapStateToProps = (state: AppState) => ({
 export const mapDispatchToProps = ({
   selectElement,
   unselectElement,
+  restoreSelection,
   bumpRevision,
   closeSession,
 })

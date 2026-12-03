@@ -31,6 +31,7 @@ export default class TopologyZoomControls extends React.PureComponent<{
                 <IconButton
                   color="inherit"
                   disabled={!canZoomOut}
+                  aria-label={translate('topologyZoomOut')}
                   onClick={() => this.props.onZoom(-0.1)}
                   className={classes.topologyIconButton}
                 >
@@ -41,6 +42,7 @@ export default class TopologyZoomControls extends React.PureComponent<{
             <Tooltip title={translate("topologyZoomReset")}>
               <button
                 type="button"
+                aria-label={`${translate('topologyZoomReset')} · ${zoomPercent}`}
                 className={classes.topologyZoomPercent}
                 onClick={this.props.onReset}
               >
@@ -52,6 +54,7 @@ export default class TopologyZoomControls extends React.PureComponent<{
                 <IconButton
                   color="inherit"
                   disabled={!canZoomIn}
+                  aria-label={translate('topologyZoomIn')}
                   onClick={() => this.props.onZoom(0.1)}
                   className={classes.topologyIconButton}
                 >

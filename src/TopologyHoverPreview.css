@@ -8,8 +8,55 @@
     box-shadow: var(--ant-box-shadow-secondary, 0 6px 24px rgba(31, 45, 65, .16));
     cursor: pointer;
 }
+.topology-hover-preview.topology-identity-preview {
+    pointer-events: none;
+    overflow: hidden;
+}
+.topology-hover-content--identity {
+    display: grid;
+    gap: 3px;
+    padding: 9px 11px;
+    overflow-wrap: anywhere;
+}
+.topology-hover-content--identity > strong { font-size: 13px; font-weight: 600; line-height: 18px; }
+.topology-hover-content--identity > span { color: var(--topology-object-muted, #686868); font-size: 11px; }
+.topology-hover-content__identity-status { display: flex; align-items: center; gap: 5px; }
+.topology-hover-content__identity-status i {
+    width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--topology-status-unknown, #858585);
+}
+.topology-hover-content__identity-status.is-normal i { background: var(--topology-status-normal, #269b73); }
+.topology-hover-content__identity-status.is-warning i { background: var(--topology-status-warning, #cb870f); }
+.topology-hover-content__identity-status.is-critical i { background: var(--topology-status-critical, #d65157); }
+.topology-hover-content__health-label { margin-top: 12px; color: var(--topology-object-muted, #686868); font-size: 11px; }
+.topology-hover-content__health-label + .topology-hover-content__health { margin-top: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .topology-hover-preview.has-preview-motion[data-quick-view] { transition: none; }
+}
 .topology-hover-preview:focus-visible { outline: 2px solid var(--ant-color-primary, #1677ff); outline-offset: 2px; }
 .topology-hover-preview svg { display: block; }
+
+.topology-hover-preview.has-preview-motion {
+    transition: opacity var(--netdive-motion-preview) var(--netdive-motion-out),
+        transform var(--netdive-motion-preview) var(--netdive-motion-out);
+    transition-behavior: allow-discrete;
+    transition-property: opacity, transform, display;
+}
+
+.topology-hover-preview.has-preview-motion[data-exiting] {
+    display: none;
+    opacity: 0;
+    transform: translateY(3px);
+    pointer-events: none;
+    transition-duration: var(--netdive-motion-preview-exit);
+}
+
+@starting-style {
+    .topology-hover-preview.has-preview-motion:not([data-exiting]) {
+        opacity: 0;
+        transform: translateY(3px);
+    }
+}
 /* Quiet hover context, outside the card's stronger selection/status rim.
    Both the border and halo are screen pixels, including at 10% zoom. */
 .topology-hover-source-halo {
@@ -39,7 +86,21 @@
 .topology-hover-content .topology-object-card__vm-icons { display: flex; flex: none; align-items: center; gap: 3px; }
 .topology-hover-content .topology-object-card__os-icon { width: 13px; height: 20px; flex-basis: 13px; font-size: 12px; }
 .topology-hover-content__identity { flex: 1; min-width: 0; }
-.topology-hover-content__identity > strong { display: block; font-size: 14px; font-weight: 600; line-height: 19px; overflow-wrap: anywhere; }
+.topology-hover-content__identity > strong,
+.topology-hover-content__name { display: block; font-size: 14px; font-weight: 600; line-height: 19px; overflow-wrap: anywhere; }
+.topology-hover-content__name {
+    max-width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+.topology-hover-content__name svg { display: inline-block; margin-inline-start: 4px; vertical-align: -1px; color: var(--topology-object-muted); }
+.topology-hover-content__name:hover { color: var(--topology-level-label-active-title); text-decoration: underline; }
+.topology-hover-content__name:focus-visible { outline: 2px solid var(--topology-level-label-active-title); outline-offset: 2px; }
 .topology-hover-content__identity > span { display: block; margin-top: 2px; font-size: 11px; line-height: 17px;
     color: var(--topology-object-muted, #777); overflow-wrap: anywhere; }
 .topology-hover-content__header > .topology-card-tooltip-anchor { flex: none; margin-top: 6px; }
@@ -47,6 +108,16 @@
 .topology-hover-content__count { flex: none; border: 1px solid var(--topology-object-border, #dedede);
     padding: 0 6px; line-height: 20px; border-radius: 5px; font-weight: 600; font-size: 12px;
     background: var(--topology-object-chip, #f5f5f5); font-variant-numeric: tabular-nums; }
+.topology-hover-content__totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin: 12px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--netdive-ant-divider);
+}
+.topology-hover-content__totals dt { color: var(--topology-object-muted); font-size: 11px; overflow-wrap: anywhere; }
+.topology-hover-content__totals dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .topology-hover-content__health { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 13px; }
 .topology-hover-content__health:empty { display: none; }
 .topology-hover-content__health > span { display: inline-flex; align-items: center; gap: 5px; color: var(--topology-object-muted, #727272); }
@@ -67,3 +138,62 @@
 .topology-hover-content__finding.is-warning { color: var(--topology-status-warning); }
 .topology-hover-content__finding.is-critical { color: var(--topology-status-critical); }
 .topology-hover-content__discovery { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 13px; color: var(--topology-object-muted); }
+
+.topology-hover-preview.has-relationship-overview { cursor: default; }
+.topology-hover-preview-details { cursor: pointer; }
+.topology-hover-preview-details:focus-visible { outline: 2px solid var(--topology-object-selected-border); outline-offset: -2px; }
+.topology-hover-relations {
+    margin-inline: 14px;
+    padding: 10px 0 12px;
+    border-top: 1px solid var(--netdive-ant-divider);
+    font: 12px/1.45 var(--netdive-font-family, sans-serif);
+    overflow-wrap: anywhere;
+}
+.topology-hover-relations h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
+.topology-hover-relations p { margin: 2px 0; color: var(--topology-object-muted); }
+.topology-hover-relations i { display: inline-block; width: 16px; border-top: 2px dotted var(--topology-level-label-active-title); vertical-align: middle; }
+.topology-hover-relations ul { list-style: none; margin: 7px 0; padding: 0; }
+.topology-hover-relations li { display: grid; gap: 1px; padding-block: 3px; }
+.topology-hover-relations li span { color: var(--topology-object-muted); }
+.topology-hover-relations__short-targets li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 8px;
+}
+.topology-hover-relations button {
+    margin-top: 4px;
+    border: 0;
+    padding: 4px 0;
+    background: transparent;
+    color: var(--topology-level-label-active-title);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.topology-hover-relations button:hover { text-decoration: underline; }
+.topology-hover-relations button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+[data-vm-quick-view] .topology-hover-content__name {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 4px;
+}
+[data-vm-quick-view] .topology-hover-content__name > span { min-width: 0; }
+[data-vm-quick-view] .topology-hover-content__name > svg {
+    flex: none;
+    margin: 3px 0 0;
+}
+[data-vm-quick-view] .topology-hover-content__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+}
+[data-vm-quick-view] .topology-hover-relations p > strong {
+    color: var(--topology-object-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+[data-vm-quick-view] .topology-hover-relations__short-targets li > span {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}

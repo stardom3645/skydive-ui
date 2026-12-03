@@ -1,5 +1,5 @@
 import * as assert from 'assert'
-import { TopologyRelationGraph, RelationNode, RelationEdge } from '../src/TopologyRelationTraversal'
+import { TopologyRelationGraph, RelationNode, RelationEdge, topologySummaryNeighborhood } from '../src/TopologyRelationTraversal'
 import { InfrastructureRelationType } from '../src/InfrastructureRelations'
 const types = new Set<InfrastructureRelationType>(['membership', 'placement', 'physical', 'virtual'])
 const n = (id: string, Type: string, data: any = {}): RelationNode => ({ id, data: { Type, ...data } })
@@ -42,5 +42,75 @@ describe('Relationship Explorer hop neighborhoods', () => {
         assert.equal(first.nodeIDs.size, 200); assert.equal(first.omittedNodes, 61)
         assert.equal(first.linkIDs.size, 199); assert.equal(all.nodeIDs.size, 261); assert.equal(all.omittedNodes, 0)
         assert.ok([...first.nodeIDs].every(id => all.nodeIDs.has(id)))
+    })
+})
+
+describe('Original relations of a topology summary', () => {
+    it('projects verified descendant network evidence once per real external target', () => {
+        const a = { ...n('a', 'tuntap'), children: [] }
+        const b = { ...n('b', 'tuntap'), children: [] }
+        const vm = { ...n('vm', 'libvirt'), children: [a, b] }
+        const peer = n('vlan', 'vlan'), other = n('bridge', 'bridge')
+        const pod = n('pod', 'pod', { Manager: 'k8s' }), host = n('host', 'host')
+        const raw = [e('wire-a', peer, a, 'layer2'), e('wire-b', b, peer, 'layer2'),
+            e('other', a, other, 'layer2'), e('direct', peer, vm, 'vlayer2'),
+            e('owner', vm, a, 'vownership'), e('internal', a, b, 'layer2'),
+            e('placement', host, vm, 'ownership'), e('foreign-hop', peer, other, 'layer2'),
+            e('expired', b, other, 'layer2', { LLDP: { ExpiresAt: 10 } }),
+            e('deleted', b, other, 'layer2', { DeletedAt: 1 }), e('guess', a, pod, 'layer2')]
+        const graph = new TopologyRelationGraph(new Map([a, b, vm, peer, other, pod, host].map(item => [item.id, item])), raw)
+        const overview = graph.descendantNetworkOverview(vm, 20)
+        assert.deepEqual(overview.map(item => item.targetID).sort(), ['bridge', 'vlan'])
+        const vlan = overview.find(item => item.targetID === peer.id)!
+        assert.equal(vlan.directlyConnected, true)
+        assert.deepEqual(vlan.evidence.map(evidence => evidence.viaID), ['a', 'b'])
+        assert.deepEqual(vlan.evidence.map(evidence => evidence.edge), raw.slice(0, 2))
+        assert.equal(graph.descendantNetworkOverview(a, 20).length, 0)
+        const group = { ...n('group', 'libvirt', { IsTopologyGroup: true }), children: [vm, vm] }
+        const aggregate = graph.descendantNetworkOverview(group, 20)
+        assert.deepEqual(([] as string[]).concat(...aggregate.map(item => item.evidence.map(evidence => evidence.edge.id))).sort(),
+            ['direct', 'other', 'wire-a', 'wire-b'])
+    })
+
+    it('counts all collected descendants of a large group without expanding network peers', () => {
+        const targets = Array.from({ length: 12 }, (_, i) => n('vlan-' + i, 'vlan'))
+        const members = Array.from({ length: 1200 }, (_, i) => ({ ...n('nic-' + i, 'tuntap'), children: [] }))
+        const group = { ...n('group', 'libvirt', { IsTopologyGroup: true }), children: members }
+        const collection = new Map([...targets, ...members].map(item => [item.id, item]))
+        const edges = members.map((member, i) => e(member.id, member, targets[i % targets.length], 'layer2'))
+        const overview = new TopologyRelationGraph(collection, edges).descendantNetworkOverview(group)
+        assert.equal(overview.length, targets.length)
+        assert.ok(overview.every(target => target.evidence.length === 100))
+    })
+
+    it('preserves the exact original ID set regardless of adjacency, duplicates, or proxy IDs', () => {
+        const bridge = n('bridge', 'bridge'), nic = n('nic', 'tuntap'), vm = n('vm', 'libvirt')
+        const group = n('group', 'libvirt', { IsTopologyGroup: true })
+        const raw = [e('wire', bridge, nic, 'layer2'), e('owner', vm, nic, 'vownership'),
+            e('unclassified', nic, vm, 'custom'), e('neighbor', nic, vm, 'vlayer2'),
+            e('stale', nic, vm, 'vlayer2', { LLDP: { ExpiresAt: 1 } }), e('synthetic', bridge, group, 'layer2')]
+        const collected = new Map(raw.map(edge => [edge.id, edge]))
+        const nodes = new Map([bridge, nic, vm, group].map(node => [node.id, node]))
+        const scope = ['owner', 'wire', 'wire', 'unclassified', 'svg-proxy', 'stale', 'synthetic']
+        const result = topologySummaryNeighborhood(scope, collected, nodes, false, 10)
+        assert.deepEqual([...result.linkIDs], ['owner', 'wire', 'unclassified'])
+        assert.deepEqual([...result.nodeIDs].sort(), ['bridge', 'nic', 'vm'])
+        assert.equal(result.truncated, false)
+        assert.strictEqual(collected.get('owner')!.source, vm)
+        assert.strictEqual(collected.get('owner')!.target, nic)
+        assert.equal(collected.get('owner')!.data.RelationType, 'vownership')
+        nodes.delete(vm.id)
+        assert.deepEqual([...topologySummaryNeighborhood(scope, collected, nodes, false, 10).linkIDs], ['wire'])
+    })
+
+    it('keeps Kubernetes owner order and never includes an Infrastructure edge in the scoped list', () => {
+        const owner = n('rs', 'replicaset', { Manager: 'k8s' }), pod = n('pod', 'pod', { Manager: 'k8s' })
+        const infra = n('host', 'host')
+        const ownership = e('kube-owner', owner, pod, 'replicaset')
+        const collected = new Map([ownership, e('mixed', infra, pod, 'ownership')].map(edge => [edge.id, edge]))
+        const nodes = new Map([infra, owner, pod].map(node => [node.id, node]))
+        const result = topologySummaryNeighborhood(['kube-owner', 'mixed'], collected, nodes, true)
+        assert.deepEqual([...result.linkIDs], ['kube-owner'])
+        assert.deepEqual([...result.nodeIDs], ['rs', 'pod'])
     })
 })

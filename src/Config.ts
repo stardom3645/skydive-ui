@@ -22,7 +22,7 @@ import Tools from './Tools'
 import { switchDisplayName } from './SwitchNodeUtils'
 import { isKubernetesTopologyData } from './KubernetesInfrastructureEvidence'
 import { kubernetesWorkloadNodeText } from './KubernetesTopologyNodePresentation'
-import { topologyLayerGlyph } from './TopologyLayerIcons'
+import { topologyLayerGlyph, WEIGHT_PHY_NIC, WEIGHT_SYSTEM_VMS } from './TopologyLayerIcons'
 import { topologyLinkTraffic } from './TopologyLinkTraffic'
 
 const SHOW_DEBUG = false
@@ -42,7 +42,6 @@ const WEIGHT_PHY_FABRIC = 5010
 const WEIGHT_SWITCH = 5015
 const WEIGHT_SWITCH_PORTS = 5018
 const WEIGHT_PHY_HOST = 5020
-const WEIGHT_PHY_NIC = 5030
 const WEIGHT_PHY_BOND = 5032
 export const WEIGHT_BRIDGES = 5035
 const WEIGHT_VLAN = 5040
@@ -53,7 +52,6 @@ const WEIGHT_VIRT_NAMESPACE = 7010
 const WEIGHT_VIRT_CONTAINERS = 7030
 export const WEIGHT_VIRT_BRIDGES = 7040
 const WEIGHT_VIRT_NET = 7050
-const WEIGHT_SYSTEM_VMS = 7060
 const WEIGHT_VIRT_ROUTERS = 7070
 const WEIGHT_VIRT_VMS = 7080
 const WEIGHT_VIRT_PORTS = 7090
@@ -3196,7 +3194,7 @@ export interface Config {
 
     nodeAttrs?(attrs: NodeAttrs | null, node: Node): NodeAttrs
     nodeSortFnc?(a: Node, b: Node): number
-    nodeClicked?(node: Node): void
+    nodeClicked?(node: Node, showDetails?: boolean): void
     nodeDblClicked?(node: Node): void
 
     nodeMenu?(items: Array<MenuItem>, node: Node): Array<MenuItem>
@@ -3345,14 +3343,14 @@ export default class ConfigReducer {
         return fnc(a, b)
     }
 
-    nodeClicked(node: Node): void {
+    nodeClicked(node: Node, showDetails = true): void {
         var fnc = this.default.nodeClicked
         for (let c of this.configs) {
             if (c.config.nodeClicked) {
                 fnc = c.config.nodeClicked
             }
         }
-        return fnc(node)
+        return fnc(node, showDetails)
     }
 
     nodeDblClicked(node: Node): void {
@@ -3992,8 +3990,8 @@ class DefaultConfig {
         return a.data.Name.localeCompare(b.data.Name)
     }
 
-    nodeClicked(node: Node): void {
-        window.App.tc.selectNode(node.id)
+    nodeClicked(node: Node, showDetails = true): void {
+        window.App.tc.selectNode(node.id, true, false, false, showDetails)
     }
 
     nodeDblClicked(node: Node): void {
